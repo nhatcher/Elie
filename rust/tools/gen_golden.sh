@@ -7,6 +7,9 @@
 #   >>> <case>
 #   <what LiE printed, with the 5-column left margin removed>
 #
+# A case is a Rust-side call "name(args)". When the LiE expression differs
+# (operators, other names) write "rust_call ;; lie_expression".
+#
 # Usage: tools/gen_golden.sh [NAME.cases ...]   (default: all case files)
 # Environment: LIE_DIR = directory containing Lie.exe (default: ../ of rust/)
 set -eu
@@ -19,7 +22,8 @@ for cases in "$@"; do
   out=${cases%.cases}.golden
   input=$(mktemp)
   grep -v '^\s*#' "$cases" | grep -v '^\s*$' | while IFS= read -r line; do
-    printf '%s\nprint("%s")\n' "$line" "$marker"
+    expr=${line#*;;}
+    printf '%s\nprint("%s")\n' "$expr" "$marker"
   done > "$input"
   raw=$(mktemp)
   (cd "$LIE_DIR" && ./Lie.exe initfile "$LIE_DIR" < "$input" > "$raw" 2>&1) || true

@@ -17,3 +17,13 @@ pub use error::{LieError, Result};
 
 /// Machine integer used for weights, roots and matrix entries (LiE's `entry`).
 pub type Entry = i64;
+pub mod entry;
+pub mod integer;
+pub mod matrix;
+pub mod ordering;
+pub mod poly;
+
+pub use integer::Integer;
+pub use matrix::Matrix;
+pub use ordering::Order;
+pub use poly::{Poly, PolyAccumulator};
