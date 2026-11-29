@@ -1,0 +1,37 @@
+#!/bin/sh
+# Regenerate golden files from the C implementation of LiE (the oracle).
+#
+# For every rust/tests/golden/NAME.cases this writes NAME.golden containing,
+# for each non-empty, non-comment line of the cases file, the block
+#
+#   >>> <case>
+#   <what LiE printed, with the 5-column left margin removed>
+#
+# Usage: tools/gen_golden.sh [NAME.cases ...]   (default: all case files)
+# Environment: LIE_DIR = directory containing Lie.exe (default: ../ of rust/)
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+LIE_DIR=${LIE_DIR:-$(cd "$here/.." && pwd)}
+[ -x "$LIE_DIR/Lie.exe" ] || { echo "Lie.exe not found in $LIE_DIR (build the C sources first)" >&2; exit 1; }
+marker='@@END@@'
+if [ $# -eq 0 ]; then set -- "$here"/tests/golden/*.cases; fi
+for cases in "$@"; do
+  out=${cases%.cases}.golden
+  input=$(mktemp)
+  grep -v '^\s*#' "$cases" | grep -v '^\s*$' | while IFS= read -r line; do
+    printf '%s\nprint("%s")\n' "$line" "$marker"
+  done > "$input"
+  raw=$(mktemp)
+  (cd "$LIE_DIR" && ./Lie.exe initfile "$LIE_DIR" < "$input" > "$raw" 2>&1) || true
+  grep -v '^\s*#' "$cases" | grep -v '^\s*$' > "$input.cases"
+  awk -v marker="$marker" -v casefile="$input.cases" '
+    BEGIN { n = 0; while ((getline l < casefile) > 0) c[n++] = l; i = 0; buf = "" }
+    {
+      line = $0; sub(/^     /, "", line)
+      if (line == marker) {
+        printf ">>> %s\n%s", c[i++], buf; buf = ""
+      } else if (line != "") buf = buf line "\n"
+    }' "$raw" > "$out"
+  rm -f "$input" "$input.cases" "$raw"
+  echo "wrote $out"
+done
