@@ -1,0 +1,101 @@
+//! Example programs shown in the web page (tested in `lib.rs`).
+
+/// An example program.
+pub struct Example {
+    pub title: &'static str,
+    pub description: &'static str,
+    pub code: &'static str,
+}
+
+pub const EXAMPLES: &[Example] = &[
+    Example {
+        title: "Dimensions",
+        description: "Weyl's dimension formula for E8 representations.",
+        code: "// The adjoint representation of E8 and the smallest non-trivial ones
+print(`dim of adjoint: ${dim(adjoint(E8), E8)}`);
+dim([1,0,0,0,0,0,0,0], E8)",
+    },
+    Example {
+        title: "Tensor products",
+        description: "Decompose a tensor product into irreducibles.",
+        code: "// V(1,1) ⊗ V(1,1) for A2 (the adjoint representation squared)
+tensor([1,1], [1,1], A2)",
+    },
+    Example {
+        title: "Characters",
+        description: "Dominant weights with multiplicities, and back.",
+        code: "setdefault(G2);
+let ch = dom_char([1,1]);   // Freudenthal's formula
+print(ch);
+decomp(ch)                  // recovers 1X[1,1]",
+    },
+    Example {
+        title: "Weyl groups",
+        description: "Orders, longest elements, orbits.",
+        code: "setdefault(F4);
+print(`|W(F4)| = ${W_order()}`);
+let w = long_word();
+print(`the longest element has length ${length(w)}`);
+W_orbit([0,0,0,1])",
+    },
+    Example {
+        title: "Big numbers",
+        description: "Integers grow without overflowing.",
+        code: "let n = W_order(E8);
+print(`|W(E8)|^5 = ${n ** 5}`);
+dim([5,5,5,5,5,5,5,5], E8)",
+    },
+    Example {
+        title: "Root systems",
+        description: "Cartan matrices, roots and the centre.",
+        code: "let c = Cartan(E6);
+print(c * i_Cartan(E6));     // 3 times the identity
+print(`E6 has ${n_pos_roots(E6)} positive roots; highest root ${high_root(E6)}`);
+center(E6)",
+    },
+    Example {
+        title: "Maximal subgroups",
+        description: "Branching E8 to its maximal subgroup A8.",
+        code: "print(max_sub(E8));
+let m = res_mat(A8, E8);     // restriction matrix from LiE's tables
+branch([0,0,0,0,0,0,0,1], A8, m, E8)",
+    },
+    Example {
+        title: "Plethysm",
+        description: "Symmetric and exterior powers, plethysms.",
+        code: "setdefault(A3);
+print(sym_tensor(2, [1,0,0]));
+print(alt_tensor(2, [1,0,0]));
+plethysm([2,1], [1,0,0])",
+    },
+    Example {
+        title: "Kazhdan–Lusztig",
+        description: "KL polynomials and the Bruhat order.",
+        code: "setdefault(D4);
+let y = [1,2,1,3,2,1,4,2,1,3,2];
+print(Bruhat_leq([1], y));
+KL_poly([], y)",
+    },
+    Example {
+        title: "Symmetric groups",
+        description: "The character table of S4.",
+        code: "let parts = partitions(4);
+for lambda in parts {
+    let row = [];
+    for mu in parts { row.push(sym_char(lambda, mu)); }
+    print(`${lambda}: ${row}`);
+}",
+    },
+    Example {
+        title: "Your own functions",
+        description: "Rhai functions using LiE built-ins.",
+        code: "// Dimensions of the fundamental representations of a group
+fn fundamental_dims(g) {
+    let r = Lie_rank(g);
+    let dims = [];
+    for i in 0..r { dims.push(dim(id(r, i), g)); }
+    dims
+}
+fundamental_dims(E6)",
+    },
+];

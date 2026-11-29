@@ -1,0 +1,658 @@
+<title>LiE Workbench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 20H26M13 20V10' stroke='white' stroke-width='2'/%3E%3Ccircle cx='6' cy='20' r='3' fill='white'/%3E%3Ccircle cx='13' cy='20' r='3' fill='white'/%3E%3Ccircle cx='20' cy='20' r='3' fill='white'/%3E%3Ccircle cx='26' cy='20' r='3' fill='white'/%3E%3Ccircle cx='13' cy='9' r='3' fill='white'/%3E%3C/svg%3E">
+<meta name="description" content="LiE, the computer algebra package for Lie groups and their representations, running in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a notebook of computation cells on the left, a reference rail on the right; the composer docks under the cells. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef2f5;
+  --ink: #17212b;
+  --muted: #5b6876;
+  --line: #d9e0e7;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --accent-soft: #d5efec;
+  --weight: #9a5b0b;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --code-bg: #f7f9fb;
+  --shadow: 0 1px 2px rgba(23, 33, 43, .06), 0 4px 16px rgba(23, 33, 43, .05);
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
+    --line: #26323b; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
+    --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
+  --line: #26323b; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
+  --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  min-height: 100%;
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  display: flex; flex-direction: column;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.topbar-inner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.group-field { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 12px; }
+.group-field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.group-field input { width: 8.5em; border: 0; background: var(--surface); border-radius: 999px; padding: 4px 10px; font-family: var(--font-mono); font-size: 13px; }
+.group-field input.invalid { box-shadow: 0 0 0 2px var(--danger); }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status[data-state="ready"] .dot { background: var(--accent); }
+.status[data-state="busy"] .dot { background: var(--weight); animation: pulse 1s ease-in-out infinite; }
+.status[data-state="error"] .dot { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .status[data-state="busy"] .dot { animation: none; } }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-primary:hover { filter: brightness(1.05); }
+.btn-stop { border-color: var(--danger); color: var(--danger); }
+
+/* Main layout */
+.layout {
+  flex: 1; width: 100%; max-width: 1400px; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px;
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Notebook */
+.notebook { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cells { display: flex; flex-direction: column; gap: 14px; }
+.intro {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
+  display: grid; gap: 6px;
+}
+.intro h2 { font-family: var(--font-display); font-size: 18px; margin: 0; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); max-width: 68ch; }
+.intro kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface-2); color: var(--ink); }
+
+.cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.cell-in { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--code-bg); border-bottom: 1px solid var(--line); }
+.prompt { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--accent); padding-top: 2px; min-width: 2.5em; }
+.cell-in pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+.cell-tag { flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.icon-btn { flex: none; border: 0; background: transparent; color: var(--muted); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+.icon-btn:hover { color: var(--accent); background: var(--surface-2); }
+.cell-out { padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.printed { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
+.error { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; }
+.cell-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.cell-meta .type { font-family: var(--font-mono); background: var(--surface-2); border-radius: 4px; padding: 0 6px; }
+.cell-meta .spacer { flex: 1; }
+.pending { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.lie-text { margin: 0; white-space: pre; overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+
+/* Values */
+.v-int { font-family: var(--font-mono); font-size: 20px; font-weight: 500; word-break: break-all; font-variant-numeric: tabular-nums; }
+.v-bool { font-family: var(--font-mono); font-size: 16px; }
+.v-vec { font-family: var(--font-mono); font-size: 16px; display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.v-vec .br { color: var(--muted); }
+.scroll { overflow: auto; max-height: 420px; max-width: 100%; }
+.mat-wrap { position: relative; display: inline-block; padding: 3px 8px; margin: 2px 0; }
+.mat-wrap::before, .mat-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border: 2px solid var(--ink); }
+.mat-wrap::before { left: 0; border-right: 0; border-radius: 4px 0 0 4px; }
+.mat-wrap::after { right: 0; border-left: 0; border-radius: 0 4px 4px 0; }
+.matrix { border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.matrix td { padding: 1px 7px; text-align: right; }
+.matrix td.neg { color: var(--weight); }
+.poly-inline { font-family: var(--font-mono); font-size: 15.5px; line-height: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.term { white-space: nowrap; }
+.term .c { font-weight: 600; }
+.term .x { color: var(--accent); font-weight: 600; margin: 0 1px; }
+.term .w { color: var(--weight); }
+.op { color: var(--muted); }
+.poly-table { border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-width: 260px; }
+.poly-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-family: var(--font-body); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 4px 12px 6px; border-bottom: 1px solid var(--line); }
+.poly-table td { padding: 2px 12px; border-bottom: 1px solid var(--surface-2); }
+.poly-table td.num { text-align: right; font-weight: 600; }
+.poly-table td.w { color: var(--weight); }
+.group-chip { display: inline-flex; align-items: baseline; gap: 12px; background: var(--accent-soft); border-radius: 10px; padding: 6px 14px; }
+.group-chip .name { font-family: var(--font-display); font-weight: 700; font-size: 22px; color: var(--accent); }
+.group-chip .facts { font-size: 13px; color: var(--muted); }
+.v-tex { margin: 0; white-space: pre; overflow-x: auto; font-family: var(--font-mono); }
+.more { font-size: 12px; color: var(--muted); }
+
+/* Composer */
+.composer {
+  position: sticky; bottom: 0; z-index: 3;
+  background: linear-gradient(to bottom, transparent, var(--bg) 18px);
+  padding-top: 18px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+.composer-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px; display: grid; gap: 8px; }
+.composer-box:focus-within { border-color: var(--accent); }
+.composer textarea {
+  width: 100%; resize: none; border: 0; outline: none; background: transparent; font-family: var(--font-mono); font-size: 14px;
+  line-height: 1.55; min-height: 2.4em; max-height: 40vh; padding: 4px 6px;
+}
+.composer-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hint { font-size: 12px; color: var(--muted); margin-right: auto; }
+.hint kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--surface-2); }
+
+/* Sidebar */
+.sidebar { min-width: 0; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--header-h, 72px) + 14px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 72px) - 28px); overflow: hidden; }
+@media (max-width: 960px) { .rail { position: static; max-height: none; } }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tab { flex: 1; border: 0; background: transparent; padding: 11px 8px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.panel { overflow: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
+.search { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface-2); }
+.cat { font-family: var(--font-display); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 0 0; }
+.fn { text-align: left; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 6px 8px; display: grid; gap: 2px; width: 100%; }
+.fn:hover { background: var(--surface-2); border-color: var(--line); }
+.fn .sig { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); word-break: break-word; }
+.fn .sig b { color: var(--accent); font-weight: 600; }
+.fn .doc { font-size: 12.5px; color: var(--muted); }
+.example { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.example:hover { border-color: var(--accent); }
+.example .t { font-weight: 600; }
+.example .d { font-size: 13px; color: var(--muted); }
+.example pre { margin: 4px 0 0; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 4.6em; overflow: hidden; }
+.syntax { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.syntax th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.syntax td { padding: 6px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
+.syntax code { font-size: 12px; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; white-space: pre-wrap; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.footer { color: var(--muted); font-size: 12px; text-align: center; padding-block: 4px 0; }
+</style>
+
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <!-- The Dynkin diagram of E8 -->
+      <svg width="64" height="30" viewBox="0 0 64 30" aria-hidden="true">
+        <g stroke="var(--accent)" stroke-width="1.6" fill="none">
+          <path d="M4 22 H60 M20 22 V7"/>
+        </g>
+        <g fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6">
+          <circle cx="4" cy="22" r="3"/><circle cx="12" cy="22" r="3"/><circle cx="20" cy="22" r="3"/><circle cx="28" cy="22" r="3"/>
+          <circle cx="36" cy="22" r="3"/><circle cx="44" cy="22" r="3"/><circle cx="52" cy="22" r="3"/><circle cx="60" cy="22" r="3"/>
+        </g>
+        <circle cx="20" cy="6" r="3" fill="var(--accent)"/>
+      </svg>
+      <div>
+        <h1>LiE Workbench</h1>
+        <p>Lie groups and their representations, computed in your browser</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="group-field" title="Group used when a function's group argument is omitted">
+        <label for="default-group">Default group</label>
+        <input id="default-group" class="mono" placeholder="none" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="status" id="status" data-state="starting" role="status"><span class="dot"></span><span id="status-text">Loading LiE…</span></div>
+      <button class="btn btn-stop" id="stop" hidden>Stop</button>
+      <button class="btn" id="clear" title="Remove all cells (variables are kept)">Clear</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="notebook" aria-label="Notebook">
+    <div class="intro">
+      <h2>LiE, with Rhai as its language</h2>
+      <p>Every LiE function is here: weights are arrays like <code>[1,0,2]</code>, groups are written as in LiE (<code>E8</code>, <code>A2B3T1</code>), and polynomials are built with <code>X</code>: <code>3*X([1,0]) + X([0,1])</code>. Variables and functions you define stay available. Press <kbd>Enter</kbd> to run, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line, <kbd>↑</kbd> <kbd>↓</kbd> for history.</p>
+    </div>
+    <div class="cells" id="cells" aria-live="polite"></div>
+    <form class="composer" id="composer">
+      <div class="composer-box">
+        <label for="code" class="hint" hidden>Code</label>
+        <textarea id="code" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="tensor([1,0], [0,1], A2)"></textarea>
+        <div class="composer-bar">
+          <span class="hint"><kbd>Enter</kbd> run · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>↑</kbd><kbd>↓</kbd> history</span>
+          <button type="submit" class="btn btn-primary" id="run">Run</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <aside class="sidebar" aria-label="Reference">
+    <div class="rail">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tab-functions" aria-selected="true" aria-controls="panel-functions">Functions</button>
+        <button class="tab" role="tab" id="tab-examples" aria-selected="false" aria-controls="panel-examples">Examples</button>
+        <button class="tab" role="tab" id="tab-syntax" aria-selected="false" aria-controls="panel-syntax">From LiE</button>
+      </div>
+      <div class="panel" id="panel-functions" role="tabpanel" aria-labelledby="tab-functions">
+        <input class="search" id="fn-search" type="search" placeholder="Search functions…" aria-label="Search functions">
+        <div id="fn-list"><p class="note">Loading…</p></div>
+      </div>
+      <div class="panel" id="panel-examples" role="tabpanel" aria-labelledby="tab-examples" hidden>
+        <p class="note">Click an example to run it.</p>
+        <div id="example-list" style="display:grid;gap:10px"></div>
+      </div>
+      <div class="panel" id="panel-syntax" role="tabpanel" aria-labelledby="tab-syntax" hidden>
+        <p class="note">Coming from LiE? The functions are the same; the language around them is Rhai.</p>
+        <table class="syntax">
+          <thead><tr><th>LiE</th><th>Here</th></tr></thead>
+          <tbody>
+            <tr><td><code>3X[1,0]+X[0,1]</code></td><td><code>3*X([1,0]) + X([0,1])</code></td></tr>
+            <tr><td><code>2^100</code></td><td><code>2 ** 100</code> (<code>^</code> concatenates)</td></tr>
+            <tr><td><code>v[1]</code></td><td><code>v[0]</code>: indices start at 0</td></tr>
+            <tr><td><code>setdefault E8</code></td><td><code>setdefault(E8)</code></td></tr>
+            <tr><td><code>x = dim([1,0])</code></td><td><code>let x = dim([1,0]);</code></td></tr>
+            <tr><td><code>for i=1 to n do … od</code></td><td><code>for i in 1..=n { … }</code></td></tr>
+            <tr><td><code>if c then a else b fi</code></td><td><code>if c { a } else { b }</code></td></tr>
+            <tr><td><code>f(int n)=n*n</code></td><td><code>fn f(n) { n * n }</code></td></tr>
+            <tr><td><code>*m</code>, <code>!v</code></td><td><code>transpose(m)</code>, <code>reversed(v)</code></td></tr>
+            <tr><td><code>null(n)</code>, <code>sort(v)</code></td><td><code>zero(n)</code>, <code>sorted(v)</code></td></tr>
+            <tr><td><code>p|v</code>, <code>m|v</code></td><td>the same: <code>p | v</code>, <code>m | v</code> (−1 if absent)</td></tr>
+            <tr><td><code>print(x)</code></td><td><code>print(x)</code>; the last expression is shown</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Weyl words keep LiE's numbering of simple reflections (1…r). Integers never overflow: large results become exact big integers. <code>help("tensor")</code> describes any function.</p>
+      </div>
+    </div>
+  </aside>
+</main>
+<p class="footer">A Rust port of LiE (M. van Leeuwen, A. Cohen, B. Lisser), compiled to WebAssembly.</p>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cellsEl = $('cells'), code = $('code'), statusEl = $('status'), statusText = $('status-text');
+  const stopBtn = $('stop'), groupInput = $('default-group');
+  const WELCOME = ['dim([1,0,0,0,0,0,0,0], E8)', 'tensor([1,1], [1,1], A2)', 'Cartan(F4)'];
+
+  let worker = null, ready = false, busy = null, nextId = 1, cellNo = 0, timer = null;
+  const queue = [];
+  let functions = [], examples = [];
+
+  // ---- persistent history (best effort) ----
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem('lie.history') || '[]'); } catch (e) { history = []; }
+  let histPos = history.length, draft = '';
+  function remember(src) {
+    if (history[history.length - 1] !== src) history.push(src);
+    if (history.length > 200) history = history.slice(-200);
+    histPos = history.length;
+    try { localStorage.setItem('lie.history', JSON.stringify(history)); } catch (e) {}
+  }
+
+  // ---- helpers ----
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function setStatus(state, text) { statusEl.dataset.state = state; statusText.textContent = text; }
+  function fmtMs(ms) { return ms < 1 ? '<1 ms' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s'; }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  // ---- rendering of LiE values ----
+  function renderVec(v) {
+    const d = el('div', 'v-vec');
+    d.append(el('span', 'br', '['));
+    v.forEach((x) => d.append(el('span', null, String(x))));
+    d.append(el('span', 'br', ']'));
+    return d;
+  }
+  function renderMat(rows, cols) {
+    if (rows.length === 0) return el('div', 'mono', 'empty matrix (0 × ' + cols + ')');
+    const wrap = el('div', 'scroll');
+    const br = el('div', 'mat-wrap');
+    const t = el('table', 'matrix');
+    const shown = rows.slice(0, 400);
+    for (const r of shown) {
+      const tr = el('tr');
+      if (r.length === 0) { const td = el('td', null, ' '); tr.append(td); }
+      for (const x of r) tr.append(el('td', x < 0 ? 'neg' : null, String(x)));
+      t.append(tr);
+    }
+    br.append(t);
+    wrap.append(br);
+    if (rows.length > shown.length) wrap.append(el('div', 'more', '… ' + (rows.length - shown.length) + ' more rows (see LiE text)'));
+    return wrap;
+  }
+  function weight(e) { return '[' + e.join(',') + ']'; }
+  function renderPoly(p) {
+    if (p.terms.length === 0) return el('div', 'v-int', '0');
+    if (p.terms.length <= 10) {
+      const d = el('div', 'poly-inline');
+      p.terms.forEach((t, i) => {
+        let c = t.c;
+        if (i > 0) {
+          const neg = c.startsWith('-');
+          d.append(el('span', 'op', neg ? '−' : '+'));
+          if (neg) c = c.slice(1);
+        } else if (c.startsWith('-')) c = '−' + c.slice(1);
+        const term = el('span', 'term');
+        term.append(el('span', 'c', c), el('span', 'x', 'X'), el('span', 'w', weight(t.e)));
+        d.append(term);
+      });
+      return d;
+    }
+    const wrap = el('div', 'scroll');
+    const t = el('table', 'poly-table');
+    const head = el('tr');
+    head.append(el('th', null, 'coefficient'), el('th', null, 'exponent'));
+    t.append(head);
+    const shown = p.terms.slice(0, 2000);
+    for (const term of shown) {
+      const tr = el('tr');
+      tr.append(el('td', 'num', term.c), el('td', 'w', weight(term.e)));
+      t.append(tr);
+    }
+    wrap.append(t);
+    if (p.terms.length > shown.length) wrap.append(el('div', 'more', '… ' + (p.terms.length - shown.length) + ' more terms (see LiE text)'));
+    return wrap;
+  }
+  function renderValue(v) {
+    switch (v.kind) {
+      case 'int': return el('div', 'v-int', v.value);
+      case 'bool': return el('div', 'v-bool', String(v.value));
+      case 'vec': return renderVec(v.value);
+      case 'mat': return renderMat(v.rows, v.cols);
+      case 'pol': return renderPoly(v);
+      case 'grp': {
+        const c = el('div', 'group-chip');
+        c.append(el('span', 'name', v.value));
+        c.append(el('span', 'facts', 'rank ' + v.rank + (v.dim != null ? ' · dim ' + v.dim : '')));
+        return c;
+      }
+      case 'tex': return el('pre', 'v-tex', v.value);
+      default: return el('pre', 'v-tex', v.value);
+    }
+  }
+  function describe(v) {
+    switch (v.kind) {
+      case 'int': return v.value.replace('-', '').length > 18 ? 'integer · ' + v.value.replace('-', '').length + ' digits' : 'integer';
+      case 'vec': return 'vector · ' + v.value.length;
+      case 'mat': return 'matrix · ' + v.rows.length + ' × ' + v.cols;
+      case 'pol': return 'polynomial · ' + plural(v.terms.length, 'term') + ' · ' + plural(v.nvars, 'variable');
+      case 'grp': return 'group';
+      case 'tex': return 'text';
+      case 'bool': return 'boolean';
+      default: return v.type || 'value';
+    }
+  }
+
+  async function copyText(text, btn) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) {
+      const ta = el('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+      ta.remove();
+    }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+  }
+
+  // ---- cells ----
+  function addCell(src, tag) {
+    cellNo += 1;
+    const cell = el('article', 'cell');
+    const inp = el('div', 'cell-in');
+    inp.append(el('span', 'prompt', '[' + cellNo + ']'));
+    inp.append(el('pre', null, src));
+    if (tag) inp.append(el('span', 'cell-tag', tag));
+    const edit = el('button', 'icon-btn', 'Edit');
+    edit.type = 'button';
+    edit.title = 'Put this code back in the editor';
+    edit.onclick = () => { code.value = src; autosize(); code.focus(); };
+    inp.append(edit);
+    const out = el('div', 'cell-out');
+    const pending = el('div', 'pending', 'Waiting…');
+    out.append(pending);
+    cell.append(inp, out);
+    cellsEl.append(cell);
+    return { cell, out, pending };
+  }
+
+  function fillCell(c, res) {
+    c.out.textContent = '';
+    if (res.output && res.output.length) c.out.append(el('pre', 'printed', res.output.join('\n')));
+    if (!res.ok) {
+      c.out.append(el('div', 'error', res.error));
+    } else if (res.value) {
+      c.out.append(renderValue(res.value));
+    }
+    const meta = el('div', 'cell-meta');
+    if (res.ok && res.value) meta.append(el('span', 'type', describe(res.value)));
+    meta.append(el('span', null, fmtMs(res.ms || 0)));
+    meta.append(el('span', 'spacer'));
+    if (res.ok && res.text) {
+      const show = el('button', 'icon-btn', 'LiE text');
+      show.type = 'button';
+      let pre = null;
+      show.onclick = () => {
+        if (pre) { pre.remove(); pre = null; show.textContent = 'LiE text'; return; }
+        pre = el('pre', 'lie-text', res.text);
+        c.out.insertBefore(pre, meta);
+        show.textContent = 'Hide text';
+      };
+      const copy = el('button', 'icon-btn', 'Copy');
+      copy.type = 'button';
+      copy.onclick = () => copyText(res.text, copy);
+      meta.append(show, copy);
+    }
+    if (res.ok && !res.value && !(res.output && res.output.length)) meta.prepend(el('span', 'type', 'done'));
+    c.out.append(meta);
+    if (res.default_group !== undefined && document.activeElement !== groupInput) groupInput.value = res.default_group || '';
+  }
+
+  // ---- worker management ----
+  function startWorker() {
+    ready = false;
+    setStatus('starting', 'Loading LiE…');
+    worker = new Worker(new URL('worker.js', document.baseURI), { type: 'module' });
+    worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.type === 'ready') {
+        ready = true;
+        functions = m.functions; examples = m.examples;
+        renderFunctions(); renderExamples();
+        setStatus('ready', 'Ready');
+        pump();
+      } else if (m.type === 'result') {
+        finish(m.result);
+      } else if (m.type === 'default') {
+        groupInput.classList.toggle('invalid', !!m.error);
+        groupInput.title = m.error || '';
+        if (!m.error) groupInput.value = m.group || '';
+      } else if (m.type === 'fatal') {
+        setStatus('error', 'Could not start LiE');
+        const c = addCell('(start-up)', null);
+        fillCell(c, { ok: false, output: [], error: 'LiE could not start in this browser: ' + m.error });
+      }
+    };
+    worker.onerror = (e) => {
+      setStatus('error', 'Could not start LiE');
+      e.preventDefault && e.preventDefault();
+    };
+  }
+
+  function pump() {
+    if (!ready || busy || queue.length === 0) return;
+    busy = queue.shift();
+    busy.c.pending.textContent = 'Computing…';
+    busy.t0 = performance.now();
+    setStatus('busy', 'Computing…');
+    stopBtn.hidden = false;
+    timer = setInterval(() => {
+      const s = (performance.now() - busy.t0) / 1000;
+      statusText.textContent = 'Computing… ' + s.toFixed(1) + ' s';
+    }, 200);
+    worker.postMessage({ type: 'eval', id: busy.id, code: busy.src });
+  }
+
+  function finish(result) {
+    clearInterval(timer);
+    stopBtn.hidden = true;
+    const job = busy; busy = null;
+    if (job) fillCell(job.c, result);
+    setStatus('ready', 'Ready');
+    pump();
+  }
+
+  function submit(src, tag) {
+    src = src.trim();
+    if (!src) return;
+    const c = addCell(src, tag);
+    queue.push({ id: nextId++, src, c });
+    if (!tag) c.cell.scrollIntoView({ block: 'nearest' });
+    pump();
+  }
+
+  stopBtn.onclick = () => {
+    if (!busy) return;
+    worker.terminate();
+    clearInterval(timer);
+    stopBtn.hidden = true;
+    fillCell(busy.c, { ok: false, output: [], error: 'Stopped. The session was restarted, so variables, functions and the default group were cleared.' });
+    busy = null;
+    queue.splice(0).forEach((j) => fillCell(j.c, { ok: false, output: [], error: 'Not run: the session was restarted.' }));
+    groupInput.value = '';
+    startWorker();
+  };
+
+  $('clear').onclick = () => { cellsEl.textContent = ''; cellNo = 0; };
+
+  groupInput.addEventListener('change', () => {
+    if (!ready) return;
+    worker.postMessage({ type: 'set_default', id: nextId++, group: groupInput.value });
+  });
+  groupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); groupInput.blur(); } });
+
+  // ---- composer ----
+  function autosize() { code.style.height = 'auto'; code.style.height = code.scrollHeight + 'px'; }
+  code.addEventListener('input', autosize);
+  code.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      $('composer').requestSubmit();
+      return;
+    }
+    const before = code.value.slice(0, code.selectionStart);
+    const after = code.value.slice(code.selectionEnd);
+    if (e.key === 'ArrowUp' && !before.includes('\n') && history.length) {
+      e.preventDefault();
+      if (histPos === history.length) draft = code.value;
+      histPos = Math.max(0, histPos - 1);
+      code.value = history[histPos]; autosize();
+    } else if (e.key === 'ArrowDown' && !after.includes('\n') && histPos < history.length) {
+      e.preventDefault();
+      histPos += 1;
+      code.value = histPos === history.length ? draft : history[histPos]; autosize();
+    }
+  });
+  $('composer').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const src = code.value;
+    if (!src.trim()) return;
+    remember(src.trim());
+    submit(src);
+    code.value = ''; draft = ''; autosize();
+    code.focus();
+  });
+
+  // ---- sidebar ----
+  const tabs = ['functions', 'examples', 'syntax'];
+  tabs.forEach((t) => {
+    $('tab-' + t).onclick = () => tabs.forEach((u) => {
+      $('tab-' + u).setAttribute('aria-selected', String(u === t));
+      $('panel-' + u).hidden = u !== t;
+    });
+  });
+
+  function insertCall(name) {
+    const s = code.selectionStart, e = code.selectionEnd;
+    code.value = code.value.slice(0, s) + name + '(' + code.value.slice(e);
+    code.selectionStart = code.selectionEnd = s + name.length + 1;
+    autosize(); code.focus();
+  }
+
+  function renderFunctions() {
+    const list = $('fn-list');
+    const q = $('fn-search').value.trim().toLowerCase();
+    list.textContent = '';
+    const cats = [];
+    for (const f of functions) {
+      if (q && !(f.name.toLowerCase().includes(q) || f.doc.toLowerCase().includes(q) || f.category.toLowerCase().includes(q))) continue;
+      let cat = cats.find((c) => c.name === f.category);
+      if (!cat) { cat = { name: f.category, items: [] }; cats.push(cat); }
+      cat.items.push(f);
+    }
+    if (!cats.length) { list.append(el('p', 'note', 'No function matches “' + q + '”.')); return; }
+    for (const cat of cats) {
+      list.append(el('h3', 'cat', cat.name));
+      for (const f of cat.items) {
+        const b = el('button', 'fn');
+        b.type = 'button';
+        b.title = 'Insert ' + f.name + '( into the editor';
+        const sig = el('span', 'sig');
+        const i = f.signature.indexOf('(');
+        sig.append(el('b', null, f.signature.slice(0, i)), document.createTextNode(f.signature.slice(i)));
+        b.append(sig, el('span', 'doc', f.doc));
+        b.onclick = () => insertCall(f.name);
+        list.append(b);
+      }
+    }
+  }
+  $('fn-search').addEventListener('input', renderFunctions);
+
+  function renderExamples() {
+    const list = $('example-list');
+    list.textContent = '';
+    for (const ex of examples) {
+      const b = el('button', 'example');
+      b.type = 'button';
+      b.append(el('span', 't', ex.title), el('span', 'd', ex.description), el('pre', null, ex.code));
+      b.onclick = () => { remember(ex.code); submit(ex.code, 'example'); };
+      list.append(b);
+    }
+  }
+
+  // Keep the reference rail just below the (wrapping) top bar.
+  const topbar = $('topbar');
+  const setHeaderH = () => document.documentElement.style.setProperty('--header-h', topbar.offsetHeight + 'px');
+  setHeaderH();
+  if (window.ResizeObserver) new ResizeObserver(setHeaderH).observe(topbar);
+
+  // ---- start: open in a working state with a few sample computations ----
+  startWorker();
+  WELCOME.forEach((src) => submit(src, 'example'));
+  code.focus();
+})();
+</script>

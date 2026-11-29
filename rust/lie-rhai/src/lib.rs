@@ -150,6 +150,19 @@ fn call_registry(state: &Shared, name: &str, args: &[&Dynamic], pos: Position) -
     Registry::standard().call(&mut st.session, name, &vals).map_err(|e| runtime_error(e.to_string(), pos))
 }
 
+/// An array as text: LiE notation for vectors and matrices of integers,
+/// Rhai-like `[a, b]` otherwise.
+fn array_string(a: &Array) -> String {
+    match array_to_value(a) {
+        Ok(v) => print::format(&v),
+        Err(_) => {
+            let items: Vec<String> =
+                a.iter().map(|d| if d.is_string() { format!("{:?}", d.clone().into_string().unwrap()) } else { display(d) }).collect();
+            format!("[{}]", items.join(", "))
+        }
+    }
+}
+
 /// A closure forwarding a Rhai call to the registry function `name`.
 fn forward(state: &Shared, name: &'static str, to_bool: bool) -> impl Fn(NativeCallContext, &mut [&mut Dynamic]) -> Result<Dynamic, Box<EvalAltResult>> + 'static {
     let state = state.clone();
@@ -198,8 +211,11 @@ fn register_types(engine: &mut Engine) {
     });
     engine.register_fn("to_int", |x: INT| x);
     engine.register_fn("is_big", |_x: Integer| true);
-    // LiE formatting of any value.
+    // LiE formatting of any value; arrays of integers print as LiE vectors
+    // and matrices also with `print` and in string interpolation.
     engine.register_fn("lie", |x: Dynamic| display(&x));
+    engine.register_fn("to_string", |a: &mut Array| array_string(a));
+    engine.register_fn("print", |a: &mut Array| array_string(a));
 }
 
 /// `INT` arithmetic that never overflows: results that do not fit in an
@@ -444,6 +460,9 @@ impl LieEngine {
         // array `+` (concatenation) before looking at registered overloads;
         // LiE needs its own meaning for them.
         engine.set_fast_operators(false);
+        // The optimizer folds constant expressions with Rhai's built-in
+        // semantics (e.g. array formatting); keep evaluation uniform.
+        engine.set_optimization_level(rhai::OptimizationLevel::None);
         register_types(&mut engine);
         register_operators(&mut engine, &state);
         register_builtins(&mut engine, &state);
@@ -564,5 +583,7 @@ mod tests {
         assert!(ev(&mut l, "dim(\"x\", A2)").contains("Valid argument types"));
         let r = l.eval("print(\"hello\"); print(X([1]))");
         assert_eq!(r.output, vec!["hello", "1X[1]"]);
+        let r = l.eval("print([1,2]); print(`v=${[3,4]}`); print([\"a\", 1])");
+        assert_eq!(r.output, vec!["[1,2]", "v=[3,4]", "[\"a\", 1]"]);
     }
 }
