@@ -3,7 +3,7 @@
 A Rust port of the mathematical library of [LiE](http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/),
 the computer algebra package for Lie groups and their representations.
 It compiles to WebAssembly (`wasm32-unknown-unknown`) unchanged.
-See [`../PORTING.md`](../PORTING.md) for the design, the mapping of LiE
+See [`../../PORTING.md`](../PORTING.md) for the design, the mapping of LiE
 built-ins to Rust functions, and the status of the port.
 
 ```rust
@@ -23,6 +23,6 @@ Development:
 ```sh
 tools/check.sh                 # unit + golden tests, clippy, wasm build
 tools/gen_golden.sh            # regenerate golden data (needs ../Lie.exe)
-python3 tools/gen_maxsub.py .. > src/subgroups/maxsub_data.rs
+python3 tools/gen_maxsub.py .. > lie/src/subgroups/maxsub_data.rs
 cargo run --release --example bench
 ```

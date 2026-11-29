@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate golden files from the C implementation of LiE (the oracle).
 #
-# For every rust/tests/golden/NAME.cases this writes NAME.golden containing,
+# For every rust/golden/NAME.cases this writes NAME.golden containing,
 # for each non-empty, non-comment line of the cases file, the block
 #
 #   >>> <case>
@@ -19,7 +19,7 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 LIE_DIR=${LIE_DIR:-$(cd "$here/.." && pwd)}
 [ -x "$LIE_DIR/Lie.exe" ] || { echo "Lie.exe not found in $LIE_DIR (build the C sources first)" >&2; exit 1; }
-if [ $# -eq 0 ]; then set -- "$here"/tests/golden/*.cases; fi
+if [ $# -eq 0 ]; then set -- "$here"/golden/*.cases; fi
 for cases in "$@"; do
   out=${cases%.cases}.golden
   tmp=$(mktemp)
