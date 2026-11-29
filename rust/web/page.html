@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
-/* Layout: a notebook of computation cells on the left, a reference rail on the right; the composer docks under the cells. */
+/* Layout: a REPL console on the left (transcript + prompt docked at its bottom), a reference rail on the right. */
 :root {
   --bg: #f4f6f8;
   --surface: #ffffff;
@@ -14,6 +14,7 @@
   --ink: #17212b;
   --muted: #5b6876;
   --line: #d9e0e7;
+  --hair: #e9eef2;
   --accent: #0f766e;
   --accent-ink: #ffffff;
   --accent-soft: #d5efec;
@@ -30,7 +31,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
-    --line: #26323b; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
+    --line: #26323b; --hair: #1f2a31; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
     --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
     color-scheme: dark;
@@ -38,7 +39,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
-  --line: #26323b; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
+  --line: #26323b; --hair: #1f2a31; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
   --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   color-scheme: dark;
@@ -55,126 +56,137 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 13px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface-2); color: var(--ink); white-space: nowrap; }
 
 /* Top bar */
 .topbar {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
   background: var(--surface); border-bottom: 1px solid var(--line);
-  padding-block: 10px;
+  padding-block: 8px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
-.topbar-inner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; }
+.topbar-inner { display: flex; align-items: center; gap: 12px; max-width: 1400px; margin: 0 auto; }
 .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
 .brand svg { flex: none; }
-.brand h1 { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -.01em; }
-.brand p { margin: 0; color: var(--muted); font-size: 13px; }
-.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.group-field { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 12px; }
-.group-field label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
-.group-field input { width: 8.5em; border: 0; background: var(--surface); border-radius: 999px; padding: 4px 10px; font-family: var(--font-mono); font-size: 13px; }
-.group-field input.invalid { box-shadow: 0 0 0 2px var(--danger); }
-.status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.status[data-state="ready"] .dot { background: var(--accent); }
-.status[data-state="busy"] .dot { background: var(--weight); animation: pulse 1s ease-in-out infinite; }
-.status[data-state="error"] .dot { background: var(--danger); }
-@keyframes pulse { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .status[data-state="busy"] .dot { animation: none; } }
-.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 500; }
+.brand h1 { font-family: var(--font-display); font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; white-space: nowrap; }
+.brand p { margin: 0; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 560px) { .brand p { display: none; } }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 500; }
 .btn:hover { border-color: var(--accent); }
-.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.btn-primary:hover { filter: brightness(1.05); }
 .btn-stop { border-color: var(--danger); color: var(--danger); }
 
 /* Main layout */
 .layout {
   flex: 1; width: 100%; max-width: 1400px; margin: 0 auto;
-  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px;
-  padding-block: 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start;
+  padding-block: 16px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
-/* Notebook */
-.notebook { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.cells { display: flex; flex-direction: column; gap: 14px; }
-.intro {
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
-  display: grid; gap: 6px;
+/* Console */
+.console {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  min-width: 0; display: flex; flex-direction: column;
+  min-height: calc(100vh - var(--header-h, 56px) - 32px);
 }
-.intro h2 { font-family: var(--font-display); font-size: 18px; margin: 0; text-wrap: balance; }
-.intro p { margin: 0; color: var(--muted); max-width: 68ch; }
-.intro kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface-2); color: var(--ink); }
-
-.cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-.cell-in { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--code-bg); border-bottom: 1px solid var(--line); }
-.prompt { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--accent); padding-top: 2px; min-width: 2.5em; }
-.cell-in pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
-.cell-tag { flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
-.icon-btn { flex: none; border: 0; background: transparent; color: var(--muted); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+.banner { padding: 10px 16px 8px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--hair); }
+.banner b { color: var(--ink); font-weight: 600; }
+.cells { display: flex; flex-direction: column; flex: 1; }
+.cell { padding: 7px 16px 8px; border-bottom: 1px solid var(--hair); min-width: 0; }
+.cell-in { display: flex; gap: 8px; align-items: baseline; }
+.prompt { flex: none; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--accent); user-select: none; }
+.cell-in pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.cell-out { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 0 0 20px; min-width: 0; }
+.cell-out > .value, .cell-out > .printed, .cell-out > .error, .cell-out > .lie-text { flex: 1 1 100%; min-width: 0; }
+.cell-out > .value { flex: 1 1 auto; }
+.printed { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--muted); }
+.error { color: var(--danger); white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; border-left: 2px solid var(--danger); padding: 1px 0 1px 10px; background: var(--danger-soft); border-radius: 0 6px 6px 0; }
+.cell-meta { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); opacity: .55; transition: opacity .15s; white-space: nowrap; }
+.cell:hover .cell-meta, .cell-meta:focus-within { opacity: 1; }
+@media (hover: none) { .cell-meta { opacity: 1; } }
+.cell-meta .type { font-family: var(--font-mono); }
+.icon-btn { flex: none; border: 0; background: transparent; color: var(--muted); padding: 0 6px; border-radius: 5px; font-size: 11.5px; line-height: 1.6; }
 .icon-btn:hover { color: var(--accent); background: var(--surface-2); }
-.cell-out { padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
-.printed { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
-.error { background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; }
-.cell-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-.cell-meta .type { font-family: var(--font-mono); background: var(--surface-2); border-radius: 4px; padding: 0 6px; }
-.cell-meta .spacer { flex: 1; }
 .pending { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
-.lie-text { margin: 0; white-space: pre; overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.pending::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--weight); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .pending::before { animation: none; } }
+.lie-text { margin: 2px 0 0; white-space: pre; overflow-x: auto; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
 
 /* Values */
-.v-int { font-family: var(--font-mono); font-size: 20px; font-weight: 500; word-break: break-all; font-variant-numeric: tabular-nums; }
-.v-bool { font-family: var(--font-mono); font-size: 16px; }
-.v-vec { font-family: var(--font-mono); font-size: 16px; display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.value { min-width: 0; }
+.v-int { font-family: var(--font-mono); font-size: 15px; font-weight: 500; word-break: break-all; font-variant-numeric: tabular-nums; }
+.v-bool { font-family: var(--font-mono); font-size: 14px; }
+.v-vec { font-family: var(--font-mono); font-size: 14px; display: inline-flex; flex-wrap: wrap; gap: 0 9px; align-items: center; }
 .v-vec .br { color: var(--muted); }
-.scroll { overflow: auto; max-height: 420px; max-width: 100%; }
-.mat-wrap { position: relative; display: inline-block; padding: 3px 8px; margin: 2px 0; }
-.mat-wrap::before, .mat-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border: 2px solid var(--ink); }
-.mat-wrap::before { left: 0; border-right: 0; border-radius: 4px 0 0 4px; }
-.mat-wrap::after { right: 0; border-left: 0; border-radius: 0 4px 4px 0; }
-.matrix { border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.matrix td { padding: 1px 7px; text-align: right; }
+.scroll { overflow: auto; max-height: 360px; max-width: 100%; }
+.mat-wrap { position: relative; display: inline-block; padding: 1px 7px; margin: 1px 0; }
+.mat-wrap::before, .mat-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 5px; border: 1.5px solid var(--ink); }
+.mat-wrap::before { left: 0; border-right: 0; border-radius: 3px 0 0 3px; }
+.mat-wrap::after { right: 0; border-left: 0; border-radius: 0 3px 3px 0; }
+.matrix { border-collapse: collapse; font-family: var(--font-mono); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.matrix td { padding: 0 6px; text-align: right; line-height: 1.45; }
 .matrix td.neg { color: var(--weight); }
-.poly-inline { font-family: var(--font-mono); font-size: 15.5px; line-height: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.poly-inline { font-family: var(--font-mono); font-size: 14px; line-height: 1.7; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
 .term { white-space: nowrap; }
 .term .c { font-weight: 600; }
 .term .x { color: var(--accent); font-weight: 600; margin: 0 1px; }
 .term .w { color: var(--weight); }
 .op { color: var(--muted); }
-.poly-table { border-collapse: collapse; font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-width: 260px; }
-.poly-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-family: var(--font-body); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 4px 12px 6px; border-bottom: 1px solid var(--line); }
-.poly-table td { padding: 2px 12px; border-bottom: 1px solid var(--surface-2); }
+.poly-table { border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 240px; }
+.poly-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-family: var(--font-body); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 2px 12px 4px; border-bottom: 1px solid var(--line); }
+.poly-table td { padding: 0 12px; line-height: 1.6; border-bottom: 1px solid var(--hair); }
 .poly-table td.num { text-align: right; font-weight: 600; }
 .poly-table td.w { color: var(--weight); }
-.group-chip { display: inline-flex; align-items: baseline; gap: 12px; background: var(--accent-soft); border-radius: 10px; padding: 6px 14px; }
-.group-chip .name { font-family: var(--font-display); font-weight: 700; font-size: 22px; color: var(--accent); }
-.group-chip .facts { font-size: 13px; color: var(--muted); }
+.group-chip { display: inline-flex; align-items: center; gap: 10px; background: var(--accent-soft); border-radius: 8px; padding: 3px 10px; flex-wrap: wrap; }
+.group-chip .name { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--accent); }
+.group-chip .facts { font-size: 12.5px; color: var(--muted); }
+.group-chip svg { display: block; }
 .v-tex { margin: 0; white-space: pre; overflow-x: auto; font-family: var(--font-mono); }
 .more { font-size: 12px; color: var(--muted); }
 
-/* Composer */
+/* Dynkin diagrams */
+.dynkin { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: flex-end; overflow-x: auto; max-width: 100%; }
+.dynkin figure { margin: 0; display: grid; justify-items: start; gap: 0; }
+.dynkin figcaption { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--accent); padding-left: 4px; }
+.dynkin svg { display: block; overflow: visible; }
+.group-chip .dynkin { gap: 4px 12px; }
+.dynkin .torus { font-size: 13px; color: var(--muted); padding-bottom: 4px; }
+.dk-bond { stroke: var(--ink); stroke-width: 1.6; fill: none; stroke-linecap: round; }
+.dk-gap { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 1 5; stroke-linecap: round; fill: none; }
+.dk-arrow { stroke: var(--ink); stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dk-node { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.dk-node.short { fill: var(--accent); }
+.dk-label { fill: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.group-chip .dk-node { fill: var(--accent-soft); }
+.group-chip .dk-node.short { fill: var(--accent); }
+
+/* Prompt (docked at the bottom of the console) */
 .composer {
   position: sticky; bottom: 0; z-index: 3;
-  background: linear-gradient(to bottom, transparent, var(--bg) 18px);
-  padding-top: 18px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  background: var(--surface); border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 8px 10px 8px 16px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: flex-start; gap: 8px;
 }
-.composer-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px; display: grid; gap: 8px; }
-.composer-box:focus-within { border-color: var(--accent); }
+.composer:focus-within { box-shadow: inset 0 2px 0 var(--accent); }
+.composer .prompt { padding-top: 5px; font-size: 14px; }
 .composer textarea {
-  width: 100%; resize: none; border: 0; outline: none; background: transparent; font-family: var(--font-mono); font-size: 14px;
-  line-height: 1.55; min-height: 2.4em; max-height: 40vh; padding: 4px 6px;
+  flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; font-family: var(--font-mono); font-size: 14px;
+  line-height: 1.55; height: 2.1em; max-height: 40vh; padding: 3px 0;
 }
-.composer-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.hint { font-size: 12px; color: var(--muted); margin-right: auto; }
-.hint kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--surface-2); }
+.run { flex: none; border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 7px; width: 32px; height: 30px; display: grid; place-items: center; }
+.run:hover { filter: brightness(1.08); }
 
 /* Sidebar */
-.sidebar { min-width: 0; }
-.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--header-h, 72px) + 14px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 72px) - 28px); overflow: hidden; }
-@media (max-width: 960px) { .rail { position: static; max-height: none; } }
+.sidebar { min-width: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--header-h, 56px) + 16px); }
+.rail { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 56px) - 32px); overflow: hidden; }
+@media (max-width: 960px) { .sidebar { position: static; } .rail { max-height: none; } }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
-.tab { flex: 1; border: 0; background: transparent; padding: 11px 8px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.tab { flex: 1; border: 0; background: transparent; padding: 10px 8px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .panel { overflow: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
 .search { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface-2); }
@@ -189,12 +201,22 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
 .example .t { font-weight: 600; }
 .example .d { font-size: 13px; color: var(--muted); }
 .example pre { margin: 4px 0 0; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 4.6em; overflow: hidden; }
+.help h3 { font-family: var(--font-display); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 0; }
+.help p { margin: 0; font-size: 13.5px; }
+.help code { font-size: 12px; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 13.5px; align-items: baseline; }
+.keys dt { text-align: right; }
+.keys dd { margin: 0; color: var(--muted); }
+.links { display: grid; gap: 8px; }
+.link-card { display: grid; gap: 1px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; text-decoration: none; color: var(--ink); }
+.link-card:hover { border-color: var(--accent); }
+.link-card b { color: var(--accent); font-weight: 600; }
+.link-card span { font-size: 12.5px; color: var(--muted); }
 .syntax { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .syntax th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .syntax td { padding: 6px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
-.syntax code { font-size: 12px; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; white-space: pre-wrap; }
+.syntax code { white-space: pre-wrap; }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; }
-.footer { color: var(--muted); font-size: 12px; text-align: center; padding-block: 4px 0; }
 </style>
 
 <header class="topbar" id="topbar">
@@ -216,43 +238,31 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
         <p>Lie groups and their representations, computed in your browser</p>
       </div>
     </div>
-    <div class="controls">
-      <div class="group-field" title="Group used when a function's group argument is omitted">
-        <label for="default-group">Default group</label>
-        <input id="default-group" class="mono" placeholder="none" spellcheck="false" autocomplete="off">
-      </div>
-      <div class="status" id="status" data-state="starting" role="status"><span class="dot"></span><span id="status-text">Loading LiE…</span></div>
-      <button class="btn btn-stop" id="stop" hidden>Stop</button>
-      <button class="btn" id="clear" title="Remove all cells (variables are kept)">Clear</button>
-    </div>
+    <button class="btn btn-stop" id="stop" hidden>Stop</button>
+    <button class="btn" id="clear" title="Clear the console (Ctrl+L); variables are kept">Clear</button>
   </div>
 </header>
 
 <main class="layout">
-  <section class="notebook" aria-label="Notebook">
-    <div class="intro">
-      <h2>LiE, with Rhai as its language</h2>
-      <p>Every LiE function is here: weights are arrays like <code>[1,0,2]</code>, groups are written as in LiE (<code>E8</code>, <code>A2B3T1</code>), and polynomials are built with <code>X</code>: <code>3*X([1,0]) + X([0,1])</code>. Variables and functions you define stay available. Press <kbd>Enter</kbd> to run, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line, <kbd>↑</kbd> <kbd>↓</kbd> for history.</p>
-    </div>
+  <section class="console" id="console" aria-label="Console">
+    <div class="banner" id="banner">Loading LiE…</div>
     <div class="cells" id="cells" aria-live="polite"></div>
     <form class="composer" id="composer">
-      <div class="composer-box">
-        <label for="code" class="hint" hidden>Code</label>
-        <textarea id="code" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="tensor([1,0], [0,1], A2)"></textarea>
-        <div class="composer-bar">
-          <span class="hint"><kbd>Enter</kbd> run · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>↑</kbd><kbd>↓</kbd> history</span>
-          <button type="submit" class="btn btn-primary" id="run">Run</button>
-        </div>
-      </div>
+      <span class="prompt" aria-hidden="true">›</span>
+      <label for="code" hidden>LiE input</label>
+      <textarea id="code" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="tensor([1,0], [0,1], A2)"></textarea>
+      <button type="submit" class="run" id="run" title="Run (Enter)" aria-label="Run">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.8v10.4L12 7z" fill="currentColor"/></svg>
+      </button>
     </form>
   </section>
 
   <aside class="sidebar" aria-label="Reference">
-    <div class="rail">
+    <div class="rail" id="rail">
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tab-functions" aria-selected="true" aria-controls="panel-functions">Functions</button>
         <button class="tab" role="tab" id="tab-examples" aria-selected="false" aria-controls="panel-examples">Examples</button>
-        <button class="tab" role="tab" id="tab-syntax" aria-selected="false" aria-controls="panel-syntax">From LiE</button>
+        <button class="tab" role="tab" id="tab-help" aria-selected="false" aria-controls="panel-help">Help</button>
       </div>
       <div class="panel" id="panel-functions" role="tabpanel" aria-labelledby="tab-functions">
         <input class="search" id="fn-search" type="search" placeholder="Search functions…" aria-label="Search functions">
@@ -262,8 +272,30 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
         <p class="note">Click an example to run it.</p>
         <div id="example-list" style="display:grid;gap:10px"></div>
       </div>
-      <div class="panel" id="panel-syntax" role="tabpanel" aria-labelledby="tab-syntax" hidden>
-        <p class="note">Coming from LiE? The functions are the same; the language around them is Rhai.</p>
+      <div class="panel help" id="panel-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+        <h3>Keyboard</h3>
+        <dl class="keys">
+          <dt><kbd>Enter</kbd></dt><dd>run the input</dd>
+          <dt><kbd>Shift</kbd>+<kbd>Enter</kbd></dt><dd>new line</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>previous / next input (history is kept between visits)</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>L</kbd></dt><dd>clear the console (variables are kept)</dd>
+          <dt><kbd>Esc</kbd></dt><dd>stop a running computation</dd>
+        </dl>
+
+        <h3>Basics</h3>
+        <p>Weights are arrays like <code>[1,0,2]</code>, groups are written as in LiE (<code>E8</code>, <code>A2B3T1</code>), and polynomials are built with <code>X</code>: <code>3*X([1,0]) + X([0,1])</code>. The value of the last expression is shown; <code>print(x)</code> shows intermediate values. Variables and functions you define stay available. <code>setdefault(E8)</code> sets the group used when a function's group argument is left out. <code>help("tensor")</code> describes any function.</p>
+
+        <h3>Links</h3>
+        <div class="links">
+          <a class="link-card" href="http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/" target="_blank" rel="noopener"><b>LiE ↗</b><span>The original package by M. van Leeuwen, A. Cohen and B. Lisser: manual and background.</span></a>
+          <a class="link-card" href="https://rhai.rs/book/" target="_blank" rel="noopener"><b>Rhai ↗</b><span>The scripting language used here: loops, functions, strings, maps.</span></a>
+        </div>
+
+        <h3>Dynkin diagrams</h3>
+        <p><code>diagram(g)</code> draws the Dynkin diagram of <code>g</code> with LiE's numbering of the simple roots. Filled nodes are short roots; the arrow on a double or triple bond points to the short root.</p>
+
+        <h3>Coming from LiE</h3>
+        <p class="note">The functions are the same; the language around them is Rhai.</p>
         <table class="syntax">
           <thead><tr><th>LiE</th><th>Here</th></tr></thead>
           <tbody>
@@ -281,23 +313,29 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
             <tr><td><code>print(x)</code></td><td><code>print(x)</code>; the last expression is shown</td></tr>
           </tbody>
         </table>
-        <p class="note">Weyl words keep LiE's numbering of simple reflections (1…r). Integers never overflow: large results become exact big integers. <code>help("tensor")</code> describes any function.</p>
+        <p class="note">Weyl words keep LiE's numbering of simple reflections (1…r). Integers never overflow: large results become exact big integers.</p>
+
+        <h3>About</h3>
+        <p class="note">A Rust port of LiE, compiled to WebAssembly; everything runs in your browser. <span id="version"></span></p>
       </div>
     </div>
   </aside>
 </main>
-<p class="footer">A Rust port of LiE (M. van Leeuwen, A. Cohen, B. Lisser), compiled to WebAssembly.</p>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const cellsEl = $('cells'), code = $('code'), statusEl = $('status'), statusText = $('status-text');
-  const stopBtn = $('stop'), groupInput = $('default-group');
-  const WELCOME = ['dim([1,0,0,0,0,0,0,0], E8)', 'tensor([1,1], [1,1], A2)', 'Cartan(F4)'];
+  const root = document.documentElement;
+  const cellsEl = $('cells'), code = $('code'), banner = $('banner');
+  const stopBtn = $('stop');
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const WELCOME = ['dim([1,0,0,0,0,0,0,0], E8)', 'tensor([1,1], [1,1], A2)', 'diagram(E8)'];
 
-  let worker = null, ready = false, busy = null, nextId = 1, cellNo = 0, timer = null;
+  let worker = null, ready = false, busy = null, nextId = 1, timer = null;
   const queue = [];
   let functions = [], examples = [];
+  // Engine state, for scripts and tests: starting | ready | busy | error.
+  function setState(s) { root.dataset.lie = s; }
 
   // ---- persistent history (best effort) ----
   let history = [];
@@ -317,9 +355,121 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
     if (text != null) e.textContent = text;
     return e;
   }
-  function setStatus(state, text) { statusEl.dataset.state = state; statusText.textContent = text; }
+  function svg(tag, attrs, text) {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
   function fmtMs(ms) { return ms < 1 ? '<1 ms' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s'; }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  // ---- Dynkin diagrams ----
+  // Node numbering is LiE's (Bourbaki). Coordinates are in units of the bond length.
+  // Multiple bonds carry an arrow pointing to the short root, as in LiE's own drawing.
+  function dynkinLayout(type, r) {
+    const nodes = [], bonds = [];
+    const node = (i, x, y, short) => nodes.push({ i, x, y, short: !!short });
+    const bond = (a, b, m, to) => bonds.push({ a, b, m: m || 1, to });
+    switch (type) {
+      case 'A': for (let i = 1; i <= r; i++) node(i, i - 1, 0); for (let i = 1; i < r; i++) bond(i, i + 1); break;
+      case 'B': for (let i = 1; i <= r; i++) node(i, i - 1, 0, i === r && r > 1); for (let i = 1; i < r; i++) bond(i, i + 1, i === r - 1 ? 2 : 1, r); break;
+      case 'C': for (let i = 1; i <= r; i++) node(i, i - 1, 0, i < r); for (let i = 1; i < r; i++) bond(i, i + 1, i === r - 1 ? 2 : 1, r - 1); break;
+      case 'D':
+        if (r < 3) { for (let i = 1; i <= r; i++) node(i, (i - 1) * 1.2, 0); break; }
+        for (let i = 1; i <= r - 2; i++) node(i, i - 1, 0);
+        node(r - 1, r - 2 + 0.05, -0.72); node(r, r - 2 + 0.05, 0.72);
+        for (let i = 1; i < r - 2; i++) bond(i, i + 1);
+        bond(r - 2, r - 1); bond(r - 2, r);
+        break;
+      case 'E':
+        node(1, 0, 0); for (let i = 3; i <= r; i++) node(i, i - 2, 0); node(2, 2, -1);
+        bond(1, 3); for (let i = 3; i < r; i++) bond(i, i + 1); bond(2, 4);
+        break;
+      case 'F':
+        node(1, 0, 0); node(2, 1, 0); node(3, 2, 0, true); node(4, 3, 0, true);
+        bond(1, 2); bond(2, 3, 2, 3); bond(3, 4);
+        break;
+      case 'G': node(1, 0, 0, true); node(2, 1, 0); bond(1, 2, 3, 1); break;
+    }
+    // Long chains: keep both ends, replace the middle by a dotted gap.
+    const xmax = Math.max(...nodes.filter((n) => n.y === 0).map((n) => n.x));
+    const KEEP_L = 3, KEEP_R = 4;
+    let out = { nodes, bonds };
+    if (nodes.length > 13) {
+      const hidden = (n) => n.x >= KEEP_L && n.x <= xmax - KEEP_R;
+      const left = nodes.find((n) => n.x === KEEP_L - 1 && n.y === 0).i;
+      const right = nodes.find((n) => Math.abs(n.x - (xmax - KEEP_R + 1)) < 1e-9 && n.y === 0).i;
+      const shift = (xmax - KEEP_R) - KEEP_L + 1 - 1.4;
+      const hid = new Set(nodes.filter(hidden).map((n) => n.i));
+      const kept = nodes.filter((n) => !hid.has(n.i)).map((n) => (n.x > KEEP_L ? { ...n, x: n.x - shift } : n));
+      const keptBonds = bonds.filter((b) => !hid.has(b.a) && !hid.has(b.b));
+      keptBonds.push({ a: left, b: right, m: 1, gap: true });
+      out = { nodes: kept, bonds: keptBonds };
+    }
+    // Lengthen double and triple bonds so that their arrow has room.
+    const byI = new Map(out.nodes.map((n) => [n.i, n]));
+    for (const b of out.bonds.filter((b) => b.m > 1)) {
+      const from = Math.max(byI.get(b.a).x, byI.get(b.b).x);
+      for (const n of out.nodes) if (n.x >= from) n.x += 0.45;
+    }
+    return out;
+  }
+
+  function dynkinSVG(type, r, offset, opts) {
+    const U = opts.unit, R = opts.radius, labels = opts.labels;
+    const { nodes, bonds } = dynkinLayout(type, r);
+    const byI = new Map(nodes.map((n) => [n.i, n]));
+    const minY = Math.min(...nodes.map((n) => n.y)), maxY = Math.max(...nodes.map((n) => n.y));
+    const maxX = Math.max(...nodes.map((n) => n.x));
+    // A node off the main row is labelled on its right; the others below.
+    const sideLabel = (n) => n.y !== 0;
+    const padX = R + 3, padTop = R + 3, padBottom = R + 3 + (labels ? 13 : 0);
+    const W = maxX * U + 2 * padX + (labels && nodes.some(sideLabel) ? 16 : 0), H = (maxY - minY) * U + padTop + padBottom;
+    const s = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': type + r + ' Dynkin diagram' });
+    const P = (n) => [padX + n.x * U, padTop + (n.y - minY) * U];
+    for (const b of bonds) {
+      const [x1, y1] = P(byI.get(b.a)), [x2, y2] = P(byI.get(b.b));
+      if (b.gap) { s.append(svg('path', { class: 'dk-gap', d: `M${x1 + R + 4} ${y1}H${x2 - R - 4}` })); continue; }
+      const offs = b.m === 1 ? [0] : b.m === 2 ? [-2.2, 2.2] : [-3.4, 0, 3.4];
+      for (const o of offs) s.append(svg('path', { class: 'dk-bond', d: `M${x1} ${y1 + o}L${x2} ${y2 + o}` }));
+      if (b.m > 1) {
+        const other = b.to === b.a ? b.b : b.a;
+        const dir = byI.get(b.to).x > byI.get(other).x ? 1 : -1;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, h = b.m === 3 ? 6.5 : 5.5, w = 4.5;
+        s.append(svg('path', { class: 'dk-arrow', d: `M${mx - dir * w} ${my - h}L${mx + dir * w} ${my}L${mx - dir * w} ${my + h}` }));
+      }
+    }
+    for (const n of nodes) {
+      const [x, y] = P(n);
+      const c = svg('circle', { class: 'dk-node' + (n.short ? ' short' : ''), cx: x, cy: y, r: R });
+      c.append(svg('title', {}, 'node ' + (offset + n.i) + (n.short ? ' (short root)' : '')));
+      s.append(c);
+      if (labels) {
+        s.append(sideLabel(n)
+          ? svg('text', { class: 'dk-label', x: x + R + 4, y: y + 3.5 }, String(offset + n.i))
+          : svg('text', { class: 'dk-label', x, y: y + R + 13, 'text-anchor': 'middle' }, String(offset + n.i)));
+      }
+    }
+    return s;
+  }
+
+  function renderDynkin(components, torus, opts) {
+    const d = el('div', 'dynkin');
+    let offset = 0;
+    for (const c of components) {
+      const f = el('figure');
+      f.append(dynkinSVG(c.type, c.rank, offset, opts));
+      if (opts.labels) f.append(el('figcaption', null, c.type + c.rank));
+      d.append(f);
+      offset += c.rank;
+    }
+    if (opts.labels) {
+      if (torus > 0) d.append(el('div', 'torus', components.length ? '× ' + torus + '-dimensional central torus' : torus + '-dimensional torus'));
+      else if (!components.length) d.append(el('div', 'torus', 'Trivial group'));
+    }
+    return d;
+  }
 
   // ---- rendering of LiE values ----
   function renderVec(v) {
@@ -349,7 +499,7 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
   function weight(e) { return '[' + e.join(',') + ']'; }
   function renderPoly(p) {
     if (p.terms.length === 0) return el('div', 'v-int', '0');
-    if (p.terms.length <= 10) {
+    if (p.terms.length <= 12) {
       const d = el('div', 'poly-inline');
       p.terms.forEach((t, i) => {
         let c = t.c;
@@ -389,9 +539,11 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
       case 'grp': {
         const c = el('div', 'group-chip');
         c.append(el('span', 'name', v.value));
+        if (v.components && v.components.length) c.append(renderDynkin(v.components, v.torus, { unit: 15, radius: 3.6, labels: false }));
         c.append(el('span', 'facts', 'rank ' + v.rank + (v.dim != null ? ' · dim ' + v.dim : '')));
         return c;
       }
+      case 'diagram': return renderDynkin(v.components, v.torus, { unit: 34, radius: 6.5, labels: true });
       case 'tex': return el('pre', 'v-tex', v.value);
       default: return el('pre', 'v-tex', v.value);
     }
@@ -400,9 +552,10 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
     switch (v.kind) {
       case 'int': return v.value.replace('-', '').length > 18 ? 'integer · ' + v.value.replace('-', '').length + ' digits' : 'integer';
       case 'vec': return 'vector · ' + v.value.length;
-      case 'mat': return 'matrix · ' + v.rows.length + ' × ' + v.cols;
-      case 'pol': return 'polynomial · ' + plural(v.terms.length, 'term') + ' · ' + plural(v.nvars, 'variable');
+      case 'mat': return 'matrix · ' + v.rows.length + '×' + v.cols;
+      case 'pol': return 'polynomial · ' + plural(v.terms.length, 'term');
       case 'grp': return 'group';
+      case 'diagram': return 'diagram of ' + v.group;
       case 'tex': return 'text';
       case 'bool': return 'boolean';
       default: return v.type || 'value';
@@ -410,30 +563,22 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
   }
 
   async function copyText(text, btn) {
-    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'copied'; }
     catch (e) {
       const ta = el('textarea'); ta.value = text; document.body.append(ta); ta.select();
-      try { document.execCommand('copy'); btn.textContent = 'Copied'; } catch (e2) { btn.textContent = 'Copy failed'; }
+      try { document.execCommand('copy'); btn.textContent = 'copied'; } catch (e2) { btn.textContent = 'copy failed'; }
       ta.remove();
     }
-    setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    setTimeout(() => { btn.textContent = 'copy'; }, 1400);
   }
 
-  // ---- cells ----
-  function addCell(src, tag) {
-    cellNo += 1;
+  // ---- transcript ----
+  function addCell(src) {
     const cell = el('article', 'cell');
     const inp = el('div', 'cell-in');
-    inp.append(el('span', 'prompt', '[' + cellNo + ']'));
-    inp.append(el('pre', null, src));
-    if (tag) inp.append(el('span', 'cell-tag', tag));
-    const edit = el('button', 'icon-btn', 'Edit');
-    edit.type = 'button';
-    edit.title = 'Put this code back in the editor';
-    edit.onclick = () => { code.value = src; autosize(); code.focus(); };
-    inp.append(edit);
+    inp.append(el('span', 'prompt', '›'), el('pre', null, src));
     const out = el('div', 'cell-out');
-    const pending = el('div', 'pending', 'Waiting…');
+    const pending = el('div', 'pending', 'waiting…');
     out.append(pending);
     cell.append(inp, out);
     cellsEl.append(cell);
@@ -445,37 +590,45 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
     if (res.output && res.output.length) c.out.append(el('pre', 'printed', res.output.join('\n')));
     if (!res.ok) {
       c.out.append(el('div', 'error', res.error));
-    } else if (res.value) {
-      c.out.append(renderValue(res.value));
+      return;
     }
     const meta = el('div', 'cell-meta');
-    if (res.ok && res.value) meta.append(el('span', 'type', describe(res.value)));
+    if (res.value) {
+      let v;
+      try { v = renderValue(res.value); } catch (e) { v = el('pre', 'v-tex', res.text || String(res.value.value)); }
+      v.classList.add('value');
+      c.out.append(v);
+      meta.append(el('span', 'type', describe(res.value)), el('span', null, '·'));
+    } else if (!(res.output && res.output.length)) {
+      meta.append(el('span', 'type', 'ok'), el('span', null, '·'));
+    }
     meta.append(el('span', null, fmtMs(res.ms || 0)));
-    meta.append(el('span', 'spacer'));
-    if (res.ok && res.text) {
+    if (res.text) {
       const show = el('button', 'icon-btn', 'LiE text');
       show.type = 'button';
+      show.title = 'Show the result as LiE prints it';
       let pre = null;
       show.onclick = () => {
         if (pre) { pre.remove(); pre = null; show.textContent = 'LiE text'; return; }
         pre = el('pre', 'lie-text', res.text);
-        c.out.insertBefore(pre, meta);
-        show.textContent = 'Hide text';
+        c.out.append(pre);
+        show.textContent = 'hide';
       };
-      const copy = el('button', 'icon-btn', 'Copy');
+      const copy = el('button', 'icon-btn', 'copy');
       copy.type = 'button';
+      copy.title = 'Copy the result as LiE text';
       copy.onclick = () => copyText(res.text, copy);
       meta.append(show, copy);
     }
-    if (res.ok && !res.value && !(res.output && res.output.length)) meta.prepend(el('span', 'type', 'done'));
     c.out.append(meta);
-    if (res.default_group !== undefined && document.activeElement !== groupInput) groupInput.value = res.default_group || '';
   }
+
+  function scrollToPrompt() { $('composer').scrollIntoView({ block: 'end' }); }
 
   // ---- worker management ----
   function startWorker() {
     ready = false;
-    setStatus('starting', 'Loading LiE…');
+    setState('starting');
     worker = new Worker(new URL('worker.js', document.baseURI), { type: 'module' });
     worker.onmessage = (ev) => {
       const m = ev.data;
@@ -483,22 +636,21 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
         ready = true;
         functions = m.functions; examples = m.examples;
         renderFunctions(); renderExamples();
-        setStatus('ready', 'Ready');
+        banner.innerHTML = '';
+        banner.append(el('b', null, 'LiE ' + m.version), document.createTextNode(' with Rhai syntax. Shortcuts, links and the LiE-to-Rhai table are in the Help tab.'));
+        $('version').textContent = 'Version ' + m.version + '.';
+        setState('ready');
         pump();
       } else if (m.type === 'result') {
         finish(m.result);
-      } else if (m.type === 'default') {
-        groupInput.classList.toggle('invalid', !!m.error);
-        groupInput.title = m.error || '';
-        if (!m.error) groupInput.value = m.group || '';
       } else if (m.type === 'fatal') {
-        setStatus('error', 'Could not start LiE');
-        const c = addCell('(start-up)', null);
-        fillCell(c, { ok: false, output: [], error: 'LiE could not start in this browser: ' + m.error });
+        setState('error');
+        banner.textContent = 'LiE could not start in this browser: ' + m.error;
       }
     };
     worker.onerror = (e) => {
-      setStatus('error', 'Could not start LiE');
+      setState('error');
+      banner.textContent = 'LiE could not start in this browser.';
       e.preventDefault && e.preventDefault();
     };
   }
@@ -506,56 +658,62 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
   function pump() {
     if (!ready || busy || queue.length === 0) return;
     busy = queue.shift();
-    busy.c.pending.textContent = 'Computing…';
+    busy.c.pending.textContent = 'computing…';
     busy.t0 = performance.now();
-    setStatus('busy', 'Computing…');
-    stopBtn.hidden = false;
-    timer = setInterval(() => {
-      const s = (performance.now() - busy.t0) / 1000;
-      statusText.textContent = 'Computing… ' + s.toFixed(1) + ' s';
+    setState('busy');
+    const job = busy;
+    timer = setTimeout(() => { stopBtn.hidden = false; }, 400);
+    job.tick = setInterval(() => {
+      job.c.pending.textContent = 'computing… ' + ((performance.now() - job.t0) / 1000).toFixed(1) + ' s';
     }, 200);
     worker.postMessage({ type: 'eval', id: busy.id, code: busy.src });
   }
 
   function finish(result) {
-    clearInterval(timer);
+    clearTimeout(timer);
     stopBtn.hidden = true;
     const job = busy; busy = null;
-    if (job) fillCell(job.c, result);
-    setStatus('ready', 'Ready');
+    if (job) { clearInterval(job.tick); fillCell(job.c, result); }
+    setState('ready');
     pump();
+    if (!busy) scrollToPrompt();
   }
 
-  function submit(src, tag) {
+  function submit(src) {
     src = src.trim();
     if (!src) return;
-    const c = addCell(src, tag);
+    const c = addCell(src);
     queue.push({ id: nextId++, src, c });
-    if (!tag) c.cell.scrollIntoView({ block: 'nearest' });
     pump();
+    scrollToPrompt();
   }
 
-  stopBtn.onclick = () => {
+  function stop() {
     if (!busy) return;
     worker.terminate();
-    clearInterval(timer);
+    clearTimeout(timer);
+    clearInterval(busy.tick);
     stopBtn.hidden = true;
     fillCell(busy.c, { ok: false, output: [], error: 'Stopped. The session was restarted, so variables, functions and the default group were cleared.' });
     busy = null;
     queue.splice(0).forEach((j) => fillCell(j.c, { ok: false, output: [], error: 'Not run: the session was restarted.' }));
-    groupInput.value = '';
     startWorker();
-  };
+  }
+  stopBtn.onclick = stop;
 
-  $('clear').onclick = () => { cellsEl.textContent = ''; cellNo = 0; };
-
-  groupInput.addEventListener('change', () => {
-    if (!ready) return;
-    worker.postMessage({ type: 'set_default', id: nextId++, group: groupInput.value });
+  function clearConsole() { cellsEl.textContent = ''; code.focus(); }
+  $('clear').onclick = clearConsole;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && busy) { e.preventDefault(); stop(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); clearConsole(); }
   });
-  groupInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); groupInput.blur(); } });
+  // Clicking empty console space focuses the prompt (but not when selecting text).
+  $('console').addEventListener('click', (e) => {
+    if (e.target.closest('button, a, textarea') || String(window.getSelection())) return;
+    code.focus();
+  });
 
-  // ---- composer ----
+  // ---- prompt ----
   function autosize() { code.style.height = 'auto'; code.style.height = code.scrollHeight + 'px'; }
   code.addEventListener('input', autosize);
   code.addEventListener('keydown', (e) => {
@@ -588,7 +746,7 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
   });
 
   // ---- sidebar ----
-  const tabs = ['functions', 'examples', 'syntax'];
+  const tabs = ['functions', 'examples', 'help'];
   tabs.forEach((t) => {
     $('tab-' + t).onclick = () => tabs.forEach((u) => {
       $('tab-' + u).setAttribute('aria-selected', String(u === t));
@@ -620,7 +778,7 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
       for (const f of cat.items) {
         const b = el('button', 'fn');
         b.type = 'button';
-        b.title = 'Insert ' + f.name + '( into the editor';
+        b.title = 'Insert ' + f.name + '( into the input';
         const sig = el('span', 'sig');
         const i = f.signature.indexOf('(');
         sig.append(el('b', null, f.signature.slice(0, i)), document.createTextNode(f.signature.slice(i)));
@@ -639,20 +797,20 @@ code, pre, .mono { font-family: var(--font-mono); font-size: 13.5px; }
       const b = el('button', 'example');
       b.type = 'button';
       b.append(el('span', 't', ex.title), el('span', 'd', ex.description), el('pre', null, ex.code));
-      b.onclick = () => { remember(ex.code); submit(ex.code, 'example'); };
+      b.onclick = () => { remember(ex.code); submit(ex.code); };
       list.append(b);
     }
   }
 
-  // Keep the reference rail just below the (wrapping) top bar.
+  // Keep the reference rail just below the top bar.
   const topbar = $('topbar');
-  const setHeaderH = () => document.documentElement.style.setProperty('--header-h', topbar.offsetHeight + 'px');
+  const setHeaderH = () => root.style.setProperty('--header-h', topbar.offsetHeight + 'px');
   setHeaderH();
   if (window.ResizeObserver) new ResizeObserver(setHeaderH).observe(topbar);
 
   // ---- start: open in a working state with a few sample computations ----
   startWorker();
-  WELCOME.forEach((src) => submit(src, 'example'));
+  WELCOME.forEach((src) => submit(src));
   code.focus();
 })();
 </script>

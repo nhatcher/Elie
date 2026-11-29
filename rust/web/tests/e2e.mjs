@@ -12,7 +12,7 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.setViewport({ width: 1400, height: 1000 });
 await page.goto(url);
-await page.waitForFunction(() => document.getElementById('status').dataset.state === 'ready' && document.querySelectorAll('.cell .pending').length === 0, { timeout: 30000 });
+await page.waitForFunction(() => document.documentElement.dataset.lie === 'ready' && document.querySelectorAll('.cell .pending').length === 0, { timeout: 30000 });
 const lastOut = () => page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return c.querySelector('.cell-out').innerText; });
 async function run(src) {
   const n = await page.evaluate(() => document.querySelectorAll('.cell').length);
@@ -30,26 +30,27 @@ check('let + dim', o.includes('27'), o);
 o = await run('dim([0,1,0,0,0,0], g)');
 check('variables persist', o.includes('78'), o);
 o = await run('setdefault(B3)');
-const dg = await page.$eval('#default-group', (e) => e.value);
-check('default group shown', dg === 'B3', dg);
+check('setdefault', !o.includes('rror'), o);
 o = await run('dom_char([1,0,1])');
 check('default group used', o.includes('polynomial'), o);
 o = await run('dim([1,0], A2');
 check('syntax error shown', (await page.evaluate(() => !![...document.querySelectorAll('.cell')].pop().querySelector('.error'))), o);
 o = await run('tensor("x", A2)');
 check('type error shown', o.includes('Valid argument types'), o);
-// default group input
-await page.click('#default-group', { clickCount: 3 });
-await page.type('#default-group', 'G2');
-await page.keyboard.press('Enter');
-await new Promise((r) => setTimeout(r, 300));
-o = await run('dim([1,0])');
-check('default group input', o.includes('7'), o);
+// Dynkin diagrams are drawn, not printed as text
+o = await run('diagram(D5B2T1)');
+const dk = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [c.querySelectorAll('.dynkin svg').length, c.querySelectorAll('.dk-node').length, c.querySelectorAll('.dk-arrow').length]; });
+check('diagram drawn', dk[0] === 2 && dk[1] === 7 && dk[2] === 1 && o.includes('central torus'), JSON.stringify(dk) + ' ' + o);
+o = await run('F4');
+const mini = await page.evaluate(() => [...document.querySelectorAll('.cell')].pop().querySelectorAll('.group-chip .dk-node').length);
+check('group shows diagram', mini === 4 && o.includes('dim 52'), mini + ' ' + o);
+o = await run('dim([1,0,0])');
+check('default group B3 used', o.includes('7'), o);
 // history: ArrowUp recalls last input
 await page.click('#code');
 await page.keyboard.press('ArrowUp');
 const recalled = await page.$eval('#code', (e) => e.value);
-check('history', recalled === 'dim([1,0])', recalled);
+check('history', recalled === 'dim([1,0,0])', recalled);
 await page.evaluate(() => { document.getElementById('code').value = ''; });
 // example click
 await page.click('#tab-examples');
@@ -72,6 +73,11 @@ await page.evaluate(() => [...document.querySelectorAll('.cell')].pop().querySel
 const lt = await page.evaluate(() => [...document.querySelectorAll('.cell')].pop().querySelector('.lie-text')?.innerText);
 check('LiE text', !!lt && lt.includes('X['), lt);
 await page.screenshot({ path: out + '/desk-light.png', fullPage: false });
+// Help tab: links to LiE and Rhai
+await page.click('#tab-help');
+const links = await page.$$eval('#panel-help a', (a) => a.map((x) => x.href).join(' '));
+check('help links', links.includes('maavl/LiE') && links.includes('rhai.rs'), links);
+await page.click('#tab-functions');
 // Stop a long computation
 await page.click('#code');
 await page.type('#code', 'tensor([2,2,2,2,2,2,2,2],[3,3,3,3,3,3,3,3],E8)');
@@ -79,7 +85,7 @@ await page.keyboard.press('Enter');
 await page.waitForSelector('#stop:not([hidden])', { timeout: 5000 });
 await new Promise((r) => setTimeout(r, 1500));
 await page.click('#stop');
-await page.waitForFunction(() => document.getElementById('status').dataset.state === 'ready', { timeout: 30000 });
+await page.waitForFunction(() => document.documentElement.dataset.lie === 'ready' && document.querySelectorAll('.cell .pending').length === 0, { timeout: 30000 });
 o = await lastOut();
 check('stop', o.includes('Stopped'), o);
 o = await run('dim([1,1], A2)');

@@ -53,10 +53,64 @@ fn value_json(v: &Value) -> Json {
             ("value", Json::str(g.to_string())),
             ("rank", Json::Num(g.rank() as i64)),
             ("dim", g.dimension().map_or(Json::Null, Json::Num)),
+            ("components", components_json(g)),
+            ("torus", Json::Num(g.toral_dim() as i64)),
         ]),
-        Value::Tex(t) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
+        Value::Tex(t) => match diagram_group(t) {
+            Some(g) => Json::obj([
+                ("kind", Json::str("diagram")),
+                ("value", Json::str(t)),
+                ("group", Json::str(g.to_string())),
+                ("components", components_json(&g)),
+                ("torus", Json::Num(g.toral_dim() as i64)),
+            ]),
+            None => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
+        },
         Value::Void => Json::Null,
     }
+}
+
+/// The simple components of a group as `[{"type":"E","rank":8}, ..]`, for
+/// drawing Dynkin diagrams.
+fn components_json(g: &lie::Group) -> Json {
+    Json::Arr(
+        g.components()
+            .iter()
+            .map(|c| {
+                let name = c.to_string();
+                Json::obj([("type", Json::str(&name[..1])), ("rank", Json::Num(c.rank() as i64))])
+            })
+            .collect(),
+    )
+}
+
+/// If `text` is exactly what `diagram(g)` prints for some group `g`, that
+/// group. The page then draws the diagram instead of showing the text.
+fn diagram_group(text: &str) -> Option<lie::Group> {
+    if !text.starts_with('\n') || text.len() > 4096 {
+        return None;
+    }
+    let mut name = String::new();
+    for line in text.lines() {
+        let line = line.trim();
+        let simple = line.len() >= 2 && matches!(line.as_bytes()[0], b'A'..=b'G') && line[1..].bytes().all(|b| b.is_ascii_digit());
+        if simple {
+            name.push_str(line);
+        } else if let Some(n) = line
+            .strip_prefix("With ")
+            .or_else(|| line.strip_prefix("A "))
+            .and_then(|rest| rest.split('-').next())
+            .filter(|n| n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            name.push('T');
+            name.push_str(n);
+        }
+    }
+    if name.is_empty() {
+        name.push_str("T0");
+    }
+    let g = name.parse::<lie::Group>().ok()?;
+    (g.diagram() == text).then_some(g)
 }
 
 #[wasm_bindgen]
@@ -195,5 +249,19 @@ mod tests {
         s.set_default_group("E8").unwrap();
         assert!(s.eval("dim([1,0,0,0,0,0,0,0])").contains("\"3875\""));
         assert!(functions().contains("\"name\":\"tensor\""));
+    }
+
+    #[test]
+    fn diagrams_are_recognised() {
+        let mut s = Session::new();
+        for g in ["E8", "D5B2T1", "A1", "G2F4", "T3", "B15", "D14", "C12A3"] {
+            let out = s.eval(&format!("diagram({g})"));
+            assert!(out.contains("\"kind\":\"diagram\""), "{g}: {out}");
+        }
+        let out = s.eval("diagram(A2)");
+        assert!(out.contains("\"components\":[{\"type\":\"A\",\"rank\":2}]"), "{out}");
+        // Text that only looks like a diagram stays text.
+        assert!(s.eval("\"\\nE8\\n\"").contains("\"kind\":\"tex\""));
+        assert!(s.eval("E8").contains("\"components\":[{\"type\":\"E\",\"rank\":8}]"));
     }
 }

@@ -271,9 +271,10 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    native-only dependency creeps in.
 
 6. **Browser test.** `rust/web/tests/e2e.mjs` drives the built page in
-   headless Chrome (Puppeteer). It runs 16 checks: evaluation, persistent
-   variables, the default group, errors, history, examples, function search,
-   LiE text, Stop and restart, and no horizontal scrolling on phones.
+   headless Chrome (Puppeteer). It runs 19 checks: evaluation, persistent
+   variables, the default group, errors, drawn Dynkin diagrams, history,
+   examples, function search, LiE text, the Help links, Stop and restart, and
+   no horizontal scrolling on phones.
 
 Current state: the library unit tests, 594 golden cases (through the registry
 and through Rhai), the front-end tests and the browser checks all pass. They
@@ -507,12 +508,15 @@ they can be run directly through such an interpreter.
 
 - `lie-wasm` exposes a `Session` with `eval(source) -> JSON`, where
   structured values let the page render matrices, polynomials and groups.
+  Text that is exactly `diagram(g)` of some group is returned as a
+  `diagram` value with the group's components, so the page draws it.
   It also exposes the function documentation and the examples.
 - `web/worker.js` runs the engine in a Web Worker. The page stays responsive,
   and *Stop* terminates the worker and starts a fresh session.
-- `web/page.html` is the page. It contains the notebook of cells, the
-  reference rail (searchable functions, examples, LiE-to-Rhai cheat sheet),
-  the default-group field, input history, and light and dark themes.
+- `web/page.html` is the page: a REPL console (compact transcript with the
+  prompt docked at the bottom), the reference rail (searchable functions,
+  examples, Help with shortcuts, links and the LiE-to-Rhai table), SVG
+  Dynkin diagrams, input history, and light and dark themes.
 
 Build and run locally:
 
