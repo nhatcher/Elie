@@ -1,4 +1,4 @@
-// End-to-end test of LiE Workbench in headless Chrome.
+// End-to-end test of LiE Notebooks in headless Chrome.
 //   cd rust && tools/build_web.sh && tools/serve_web.sh 8765 &
 //   cd web/tests && npm install && node e2e.mjs [url] [screenshot-dir]
 // CHROME=/path/to/chrome overrides the browser (default /usr/bin/google-chrome).

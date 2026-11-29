@@ -1,4 +1,4 @@
-<title>LiE Workbench</title>
+<title>LiE Notebooks</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M6 20H26M13 20V10' stroke='white' stroke-width='2'/%3E%3Ccircle cx='6' cy='20' r='3' fill='white'/%3E%3Ccircle cx='13' cy='20' r='3' fill='white'/%3E%3Ccircle cx='20' cy='20' r='3' fill='white'/%3E%3Ccircle cx='26' cy='20' r='3' fill='white'/%3E%3Ccircle cx='13' cy='9' r='3' fill='white'/%3E%3C/svg%3E">
 <meta name="description" content="LiE, the computer algebra package for Lie groups and their representations, running in your browser.">
@@ -90,10 +90,8 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .console {
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
   min-width: 0; display: flex; flex-direction: column;
-  min-height: calc(100vh - var(--header-h, 56px) - 32px);
+  min-height: calc(100vh - var(--header-h, 56px) - 32px - var(--footer-h, 36px));
 }
-.banner { padding: 10px 16px 8px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--hair); }
-.banner b { color: var(--ink); font-weight: 600; }
 .cells { display: flex; flex-direction: column; flex: 1; }
 .cell { padding: 7px 16px 8px; border-bottom: 1px solid var(--hair); min-width: 0; }
 .cell-in { display: flex; gap: 8px; align-items: baseline; }
@@ -166,10 +164,10 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
 /* Prompt (docked at the bottom of the console) */
 .composer {
-  position: sticky; bottom: 0; z-index: 3;
+  position: sticky; bottom: var(--footer-h, 36px); z-index: 3;
   background: var(--surface); border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius) var(--radius);
-  padding: 8px 10px 8px 16px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  padding: 8px 10px 8px 16px;
   display: flex; align-items: flex-start; gap: 8px;
 }
 .composer:focus-within { box-shadow: inset 0 2px 0 var(--accent); }
@@ -183,7 +181,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
 /* Sidebar */
 .sidebar { min-width: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--header-h, 56px) + 16px); }
-.rail { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 56px) - 32px); overflow: hidden; }
+.rail { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: calc(100vh - var(--header-h, 56px) - var(--footer-h, 36px) - 32px); overflow: hidden; }
 @media (max-width: 960px) { .sidebar { position: static; } .rail { max-height: none; } }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
 .tab { flex: 1; border: 0; background: transparent; padding: 10px 8px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
@@ -217,6 +215,13 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .syntax td { padding: 6px; border-bottom: 1px solid var(--surface-2); vertical-align: top; }
 .syntax code { white-space: pre-wrap; }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.footer {
+  position: sticky; bottom: 0; z-index: 5;
+  border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; text-align: center;
+  padding: 9px 16px; padding-bottom: max(9px, env(safe-area-inset-bottom, 0px));
+}
+.footer a { color: inherit; }
+@media (max-width: 560px) { .footer { font-size: 11px; padding-block: 6px; } }
 </style>
 
 <header class="topbar" id="topbar">
@@ -234,8 +239,8 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         <circle cx="20" cy="6" r="3" fill="var(--accent)"/>
       </svg>
       <div>
-        <h1>LiE Workbench</h1>
-        <p>Lie groups and their representations, computed in your browser</p>
+        <h1>LiE Notebooks</h1>
+        <p>Lie groups and their representations</p>
       </div>
     </div>
     <button class="btn btn-stop" id="stop" hidden>Stop</button>
@@ -245,7 +250,6 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
 <main class="layout">
   <section class="console" id="console" aria-label="Console">
-    <div class="banner" id="banner">Loading LiE…</div>
     <div class="cells" id="cells" aria-live="polite"></div>
     <form class="composer" id="composer">
       <span class="prompt" aria-hidden="true">›</span>
@@ -321,15 +325,17 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     </div>
   </aside>
 </main>
+<footer class="footer" id="footer">
+  A Rust port of <a href="http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/" target="_blank" rel="noopener">LiE</a> by Marc van Leeuwen, Arjeh Cohen and Bert Lisser, compiled to WebAssembly · scripting by <a href="https://rhai.rs/book/" target="_blank" rel="noopener">Rhai</a><span id="footer-version"></span>
+</footer>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
-  const cellsEl = $('cells'), code = $('code'), banner = $('banner');
+  const cellsEl = $('cells'), code = $('code');
   const stopBtn = $('stop');
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const WELCOME = ['dim([1,0,0,0,0,0,0,0], E8)', 'tensor([1,1], [1,1], A2)', 'diagram(E8)'];
 
   let worker = null, ready = false, busy = null, nextId = 1, timer = null;
   const queue = [];
@@ -625,6 +631,12 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
   function scrollToPrompt() { $('composer').scrollIntoView({ block: 'end' }); }
 
+  function startupError(msg) {
+    const c = el('article', 'cell');
+    c.append(el('div', 'error', msg));
+    cellsEl.append(c);
+  }
+
   // ---- worker management ----
   function startWorker() {
     ready = false;
@@ -636,8 +648,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         ready = true;
         functions = m.functions; examples = m.examples;
         renderFunctions(); renderExamples();
-        banner.innerHTML = '';
-        banner.append(el('b', null, 'LiE ' + m.version), document.createTextNode(' with Rhai syntax. Shortcuts, links and the LiE-to-Rhai table are in the Help tab.'));
+        $('footer-version').textContent = ' · version ' + m.version;
         $('version').textContent = 'Version ' + m.version + '.';
         setState('ready');
         pump();
@@ -645,12 +656,12 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         finish(m.result);
       } else if (m.type === 'fatal') {
         setState('error');
-        banner.textContent = 'LiE could not start in this browser: ' + m.error;
+        startupError('LiE could not start in this browser: ' + m.error);
       }
     };
     worker.onerror = (e) => {
       setState('error');
-      banner.textContent = 'LiE could not start in this browser.';
+      startupError('LiE could not start in this browser.');
       e.preventDefault && e.preventDefault();
     };
   }
@@ -804,13 +815,16 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
   // Keep the reference rail just below the top bar.
   const topbar = $('topbar');
-  const setHeaderH = () => root.style.setProperty('--header-h', topbar.offsetHeight + 'px');
+  const footer = $('footer');
+  const setHeaderH = () => {
+    root.style.setProperty('--header-h', topbar.offsetHeight + 'px');
+    root.style.setProperty('--footer-h', footer.offsetHeight + 'px');
+  };
   setHeaderH();
-  if (window.ResizeObserver) new ResizeObserver(setHeaderH).observe(topbar);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(setHeaderH); ro.observe(topbar); ro.observe(footer); }
 
-  // ---- start: open in a working state with a few sample computations ----
+  // ---- start with an empty console ----
   startWorker();
-  WELCOME.forEach((src) => submit(src));
   code.focus();
 })();
 </script>
