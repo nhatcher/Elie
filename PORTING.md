@@ -1,11 +1,19 @@
 # Porting LiE to Rust
 
 This document explains how the LiE C sources are organised, how the Rust port
-(`rust/`, crate `lie`) is structured, the design decisions taken, and the order
-in which the port proceeds. The target is a **library** that runs natively and
-in the browser via **WebAssembly**. The LiE language (lexer, parser, evaluator)
-is explicitly out of scope for now and will be built on top of the library
-later.
+(`rust/`) is structured, the design decisions taken, and the order in which the
+port proceeded.
+
+The port has two parts:
+- the **library** (crate `lie`), which runs natively and in the browser via
+  **WebAssembly**;
+- a **front end** that lets people use it. For now that is the
+  [Rhai](https://rhai.rs) scripting language and the browser page **LiE
+  Workbench** (§8). Rhai replaces LiE's own language for the time being.
+
+The built-ins sit in a language-neutral layer, so that LiE's own language can
+be added later as a second front end (§8.3). User documentation of the Rhai
+flavour is in `rust/LANGUAGE.md`.
 
 ---
 
@@ -75,40 +83,41 @@ in the basis of fundamental weights and whose coefficients are multiplicities.
 
 ---
 
-## 2. Crate layout
+## 2. Workspace layout
 
 ```
-rust/
-├── Cargo.toml
-├── src/
-│   ├── lib.rs            re-exports, crate docs
-│   ├── error.rs          LieError, Result
-│   ├── integer.rs        Integer: small-int fast path + num-bigint (bigint.c)
-│   ├── entry.rs          checked i64 helpers (add, mul, inner products)
-│   ├── matrix.rs         Matrix and vector operations (box/matrix.c, static1.c)
-│   ├── poly.rs           Poly: Laurent polynomials with Integer coefficients (poly.c)
-│   ├── ordering.rs       monomial orderings, sorting, unique (sorting.c)
-│   ├── group/            LieType, SimpleGroup, Group, parsing "A2B3T1",
-│   │                     Cartan, roots, exponents, centre (grpdata.c, diagram.c)
-│   ├── weyl/             dominant, reflections, Weyl words, canonical forms,
-│   │                     orbits (weyl.c, weylorbit.c, weylloop.c, orbit.c)
-│   ├── rep/              dimensions, dominant characters, decomposition,
-│   │                     tensor products, alternating sums, plethysm,
-│   │                     branching, contragredient (domchar.c, decomp.c,
-│   │                     tensor.c, altdom.c, plethysm.c, branch.c, contragr.c)
-│   ├── symmetric.rs      partitions, tableaux, Robinson–Schensted,
-│   │                     characters of S_n, Littlewood–Richardson (symg.c, lr.c)
-│   ├── coxeter.rs        Bruhat order, R- and KL-polynomials (coxeter.c)
-│   └── subgroups/        closed subsystems, centralisers, maximal subgroups
+rust/                     Cargo workspace
+├── lie/                  the library (no front-end code, no wasm-specific code)
+│   └── src/
+│       ├── integer.rs    Integer: small-int fast path + num-bigint (bigint.c)
+│       ├── entry.rs      checked i64 helpers and vector operations
+│       ├── matrix.rs     Matrix (box/matrix.c, static1.c)
+│       ├── poly.rs       Poly, PolyAccumulator (poly.c)
+│       ├── ordering.rs   monomial orderings, sort, unique (sorting.c)
+│       ├── group/        LieType, SimpleGroup, Group, Cartan, roots, centre,
+│       │                 Dynkin classification and diagrams (grpdata.c, diagram.c)
+│       ├── weyl/         reflections, Weyl words, orbits, WeylLoop
+│       │                 (weyl.c, coxeter.c, orbit.c, weylloop.c)
+│       ├── rep/          characters, decomposition, tensor products, plethysm,
+│       │                 branching (domchar.c, decomp.c, altdom.c, tensor.c, ...)
+│       ├── symmetric.rs  partitions, tableaux, S_n characters, LR (symg.c, lr.c)
+│       ├── coxeter.rs    Bruhat order, R- and KL-polynomials (coxeter.c)
+│       └── subgroups/    root subsystems, centralisers, maximal subgroups
 │                         (closure.c, centr.c, INFO.a data)
-├── tests/                integration and golden tests
-└── tools/                oracle scripts (run the C LiE to produce golden data)
+├── lie-builtins/         language-neutral layer: Value, Registry of all LiE
+│                         built-ins with overloads, Session (default group),
+│                         LiE-exact printing, literal reader (§8.1)
+├── lie-rhai/             LiE for Rhai: LieEngine (§8.2)
+├── lie-wasm/             wasm-bindgen API for the browser
+├── web/                  the LiE Workbench page (page.html, worker.js)
+├── golden/               golden test data from the C LiE (§4)
+├── LANGUAGE.md           user guide for the Rhai flavour
+└── tools/                check.sh, gen_golden.sh, gen_maxsub.py,
+                          build_web.sh, serve_web.sh
 ```
 
-Once the interpreter starts, this becomes a Cargo workspace: `lie` (the
-library), `lie-interp`, and a WASM front-end crate built with `wasm-bindgen`.
-The library itself has no wasm-specific code. It only has to stay free of
-threads, file I/O and native dependencies, so it compiles unchanged for
+The library has no wasm-specific code. It only has to stay free of threads,
+file I/O and native dependencies, so it compiles unchanged for
 `wasm32-unknown-unknown`.
 
 ---
@@ -228,7 +237,7 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
 1. **The C LiE is the oracle.** Building the C sources (`make noreadline`)
    produces `Lie.exe`.
 2. **Golden tests.** `rust/tools/gen_golden.sh` reads the case files
-   `rust/tests/golden/*.cases` and writes `*.golden`.
+   `rust/golden/*.cases` and writes `*.golden`.
    - Each line is a Rust-side call such as `tensor([1,0],[0,1],A2)`. When the
      LiE expression differs (operators, other names), write
      `rust_call ;; lie_expression`, e.g. `mmul(a,b) ;; a*b`.
@@ -236,13 +245,17 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
      built-ins corrupt memory on bad input and would poison later cases.
    - The golden files are committed, so `cargo test` does not need the C
      build. Regenerate them after adding cases.
-3. **Test-side value reader.** `rust/tests/common` parses LiE's *printed
-   values*: integers, vectors, matrices, polynomials, groups. It is not the
-   language parser. `rust/tests/golden.rs` dispatches each case to the Rust
-   function and compares values semantically:
-   - polynomial term order is ignored;
-   - matrix row order is compared exactly;
-   - when LiE printed an error, Rust must return an `Err`.
+3. **Value reader.** `lie_builtins::literal` parses LiE's *printed values*:
+   integers, vectors, matrices, polynomials, groups. It is not the language
+   parser. The golden cases run twice:
+   - `lie-builtins/tests/golden.rs` calls the registry and compares values
+     semantically: polynomial term order is ignored, matrix row order is
+     compared exactly, and when LiE printed an error the call must fail. It
+     also compares the **printed text** with LiE's output, character for
+     character (560 of the 594 cases; the rest are errors or equivalent
+     forms);
+   - `lie-rhai/tests/golden.rs` renders every case as Rhai source and
+     evaluates it with `LieEngine`.
 4. **Unit tests** check mathematical invariants:
    - `dim(V⊗W) = dim V · dim W`;
    - Σ multiplicity × orbit size of `dom_char` = `dim`;
@@ -257,11 +270,17 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    warnings`, and `cargo build --target wasm32-unknown-unknown`, so no
    native-only dependency creeps in.
 
-Current state: **33 unit tests and 594 golden cases pass**, covering every
-mathematical built-in of LiE.
+6. **Browser test.** `rust/web/tests/e2e.mjs` drives the built page in
+   headless Chrome (Puppeteer). It runs 16 checks: evaluation, persistent
+   variables, the default group, errors, history, examples, function search,
+   LiE text, Stop and restart, and no horizontal scrolling on phones.
+
+Current state: the library unit tests, 594 golden cases (through the registry
+and through Rhai), the front-end tests and the browser checks all pass. They
+cover every mathematical built-in of LiE.
 
 Other tools:
-- `rust/tools/gen_maxsub.py` regenerates `src/subgroups/maxsub_data.rs` from
+- `rust/tools/gen_maxsub.py` regenerates `lie/src/subgroups/maxsub_data.rs` from
   LiE's `INFO.a` (see §7).
 - `cargo run --release --example bench` times a few heavy computations. The
   Rust code is as fast as or faster than the C LiE: Freudenthal for F4
@@ -281,23 +300,16 @@ Each phase is one commit; every commit builds and passes its tests.
 | 2 | Groups and root data, Weyl group, orbits, `WeylLoop` | done |
 | 3 | Characters, decomposition, tensor products, plethysm, branching, symmetric groups | done |
 | 4 | Bruhat order, R/KL polynomials, root subsystems, centralisers, maximal subgroups | done |
-| 5 | The LiE language (lexer, parser, evaluator, printer) and the WASM front-end | **next** |
-
-Notes for phase 5:
-- The interpreter's built-in table can mirror `static/*.c` and
-  `box/static3.c`. The dispatch in `rust/tests/golden.rs` is a small model of
-  it: overloads are chosen by argument types, and the default group is the
-  last argument.
-- Remaining interpreter-only built-ins: control flow and assignment
-  (`static4.c`); string functions; `on`/`off` options, including the
-  `lex`/`deg`/`height` display order; `read_mat`/`write_mat` and the other
-  file built-ins; `print`; `help`/`learn`; `setdefault`.
-- For the browser, add a `lie-wasm` crate with `wasm-bindgen` exposing an
-  `eval(&str) -> String` REPL entry point. The library needs no changes.
+| 5 | Front ends: workspace, `lie-builtins`, `lie-rhai`, `lie-wasm`, LiE Workbench page, documentation | done |
+| later | LiE's own language as a second front end (§8.3) | planned |
 
 ---
 
 ## 6. Mapping table (LiE built-in → Rust)
+
+This table maps LiE built-ins to library functions. The registry in
+`lie-builtins` (and so Rhai) exposes them under their LiE names; the Rhai
+names that differ are listed in §8.2.
 
 Conventions: `g: &Group`; vectors are `&[Entry]`; Weyl words use letters
 `1..=s`. Wherever LiE accepts a vector `v` in place of a polynomial, pass
@@ -420,3 +432,94 @@ Intentional differences:
 - Overflow of machine integers is an error in Rust; C silently wraps.
 - Weyl orbit traversal (`WeylLoop`) refuses weights with entries above
   2^40, which guarantees its internal coordinate changes cannot overflow.
+- Polynomials are always normalised: LiE's `p/n` keeps terms whose
+  coefficient became 0, the port drops them.
+
+---
+
+## 8. Front ends
+
+### 8.1 `lie-builtins`: the language-neutral layer
+
+Everything a front end needs to know about LiE's built-ins lives here, so
+that no front end re-implements it:
+
+- **`Value` / `Type`**: LiE's values (`int`, `vec`, `mat`, `pol`, `grp`,
+  `tex`, `void`).
+- **`Registry`**: every mathematical built-in with LiE's name, all its
+  overloads (operators under their symbols `+ - * / % ^ | == < ...`), a
+  one-line description and a category. `Registry::call(session, name, args)`
+  resolves the overload by argument types, also accepting `[]` as an empty
+  matrix. It fills an omitted group argument from the session's default
+  group, and reports errors with LiE's messages.
+- **`print`**: values printed exactly as the C LiE prints them.
+- **`literal`**: a reader for values in LiE notation.
+
+Conventions of the registry, which a front end may translate:
+- indices are 0-based (`coef`, `expon`, `id(n,i)`, `component`,
+  `max_sub(g,i)`, `res_mat(h,k,g)`, `m|v`); Weyl words keep letters 1..r;
+- LiE's unary `*m` and `!v` are `transpose` and `reverse`.
+
+### 8.2 `lie-rhai`: LiE for Rhai
+
+`LieEngine` wraps a Rhai engine with the registry, as Rhai built-in functions:
+- custom types `Integer`, `Poly` and `Group`; vectors and matrices are plain
+  Rhai arrays, converted at the boundary;
+- LiE's operators on arrays and polynomials, `**` for powers, `^` for
+  concatenation, `|` for coefficients;
+- group literals through Rhai's variable resolver;
+- `INT` arithmetic that promotes to big integers instead of overflowing;
+- a persistent session (variables, functions, default group) for REPL use.
+
+Implementation notes:
+- Rhai's *fast operators* are switched off: they evaluate built-in operators
+  such as array `+` (concatenation) before looking at registered overloads.
+- Rhai's optimizer is switched off: it folds constant expressions with
+  Rhai's built-in semantics.
+- Functions registered on the engine take precedence over Rhai's packages;
+  exact-typed overloads take precedence over `Dynamic` ones. Named LiE
+  built-ins are registered with `Dynamic` parameters (overloads are resolved
+  by the registry). Operators are registered with exact types where they
+  must override Rhai.
+- Renamed: `null` → `zero` and `default` → `default_group` (reserved words in
+  Rhai); `sort` → `sorted` and `reverse` → `reversed` (Rhai has in-place
+  array methods with those names).
+
+### 8.3 Adding LiE's own language later
+
+A LiE-syntax front end (`lie-lang`) would add:
+- a lexer and parser for `parser.y`'s grammar (hand-written recursive descent;
+  see the discussion in the project history);
+- an evaluator with LiE's statements (`if/fi`, `for/od`, `while/od`, `loc`,
+  function definitions with typed parameters).
+
+It would reuse `lie-builtins` unchanged for:
+- function calls and operators (`Registry::call`);
+- the default group (`Session`);
+- printing (`print`), which already matches the C LiE exactly.
+
+It would translate the registry's conventions back to LiE's: 1-based indices,
+`*m`, `!v`, `^` for powers. The golden tests already state the expected
+behaviour of every built-in in LiE syntax (the `;;` part of each case), so
+they can be run directly through such an interpreter.
+
+### 8.4 LiE Workbench (the browser page)
+
+- `lie-wasm` exposes a `Session` with `eval(source) -> JSON`, where
+  structured values let the page render matrices, polynomials and groups.
+  It also exposes the function documentation and the examples.
+- `web/worker.js` runs the engine in a Web Worker. The page stays responsive,
+  and *Stop* terminates the worker and starts a fresh session.
+- `web/page.html` is the page. It contains the notebook of cells, the
+  reference rail (searchable functions, examples, LiE-to-Rhai cheat sheet),
+  the default-group field, input history, and light and dark themes.
+
+Build and run locally:
+
+```sh
+cd rust
+tools/build_web.sh        # wasm-pack build + assemble web/dist
+tools/serve_web.sh        # http://localhost:8000/
+```
+
+The WebAssembly module is 3.5 MB (about 1 MB compressed).

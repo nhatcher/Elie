@@ -1,0 +1,131 @@
+# Using LiE from Rhai
+
+LiE's functions are available in [Rhai](https://rhai.rs), a small scripting
+language with a syntax close to Rust and JavaScript. This is the language of
+the **LiE Workbench** web page and of the `lie-rhai` crate. This guide covers
+what LiE users need to know. For Rhai itself (loops, closures, strings,
+maps), see the [Rhai book](https://rhai.rs/book/).
+
+## Quick start
+
+```rust
+dim([1,0,0,0,0,0,0,0], E8)            // 3875
+tensor([1,0], [0,1], A2)              // 1X[0,0] +1X[1,1]
+let g = F4;
+let ch = dom_char([0,0,0,1], g);      // dominant character (Freudenthal)
+decomp(ch, g)                         // 1X[0,0,0,1]
+```
+
+The value of the last expression is shown; `print(x)` shows intermediate
+values. Variables (`let`) and functions (`fn`) stay defined for the rest of
+the session.
+
+## Values
+
+| LiE type | In Rhai | Example |
+|---|---|---|
+| `int`, `bin` | integer; becomes a big `Integer` automatically when it outgrows 64 bits | `W_order(E8) ** 3` |
+| `vec` | array of integers | `[1,0,2]` |
+| `mat` | array of arrays of integers (all rows the same length) | `[[2,-1],[-1,2]]` |
+| `pol` | `Poly` | `3*X([1,0]) + X([0,1])` |
+| `grp` | `Group`, written as in LiE | `E8`, `A2B3T1`, `T1` |
+| `tex` | string | `"text"` |
+
+- **Groups.** A name such as `E8` or `A1A1T2` that is not a variable is read
+  as a group. If you define a variable with such a name, the variable wins.
+  `group("A2B3")` builds a group from a string.
+- **Polynomials.** `X(v)` is the monomial `1X[v]`; `X(c, v)` is `cX[v]`;
+  `X(m)` sums the monomials of the rows of a matrix. `p | v` is the
+  coefficient of `X[v]`.
+- **Big integers.** Integer arithmetic never wraps. Results that do not fit in
+  64 bits are exact `Integer`s, which mix freely with ordinary integers.
+  `big("123456789012345678901234567890")` writes a big literal, and
+  `to_int(x)` converts back when the value fits.
+
+## Operators
+
+| Operation | LiE | Rhai |
+|---|---|---|
+| power (integers, matrices, polynomials) | `a^n` | `a ** n` |
+| concatenate vectors / stack matrices | `v^w`, `m^n` | `v ^ w`, `m ^ n` |
+| disjoint product of polynomials | `p^q` | `p ^ q` |
+| vector and matrix arithmetic | `v+w`, `m*v`, `v*m`, `m*n`, `k*v` | the same |
+| inner product of vectors | `v*w` | `v * w` |
+| append a row to a matrix | `m+v` | `m + v` |
+| coefficient / row search | `p|v`, `m|v` | `p | v`, `m | v` (row index, or −1) |
+| transpose, reverse | `*m`, `!v` | `transpose(m)`, `reversed(v)` |
+| modulo | `a%n` (result in `0..n`) | `a % n`, same meaning |
+
+On arrays, `+`, `-`, `*` and `+=` have LiE's meaning (vector and matrix
+arithmetic). They do not concatenate as in plain Rhai; use `^` or
+`a.append(b)` for that.
+
+`p * k` with a polynomial `p` and an integer `k` multiplies the
+**exponents**, as in LiE. Use `k * p` to multiply the coefficients.
+
+## Functions
+
+Every mathematical LiE built-in exists with its LiE name and overloads:
+`Cartan`, `dom_char`, `tensor`, `branch`, `KL_poly`, `plethysm`,
+`LR_tensor`, and so on. `help()` lists them and `help("tensor")` shows the
+overloads. The web page has a searchable reference.
+
+Renamed, because the LiE name is reserved in Rhai or would clash with Rhai's
+array methods:
+
+| LiE | Rhai |
+|---|---|
+| `null(n)`, `null(r,c)` | `zero(n)`, `zero(r,c)` |
+| `sort(v)`, `sort(m)` | `sorted(v)`, `sorted(m)` |
+| `!v` | `reversed(v)` |
+| `*m` | `transpose(m)` |
+
+**The default group.** `setdefault(E8)` makes `E8` the group used when a
+function's group argument is left out: `dim([1,0,0,0,0,0,0,0])`.
+`default_group()` returns it.
+
+**Indices start at 0.** Rhai arrays are 0-based (`v[0]` is the first
+component), and so are the LiE functions that take an index: `coef(p,i)`,
+`expon(p,i)`, `id(n,i)`, `component(g,i)`, `max_sub(g,i)`,
+`res_mat(h,k,g)` (k = 0 is the first subgroup of type h), and the result of
+`m | v`. **Weyl words are not indices.** They keep LiE's numbering of simple
+reflections, 1 to r: `W_action([1,0], [1,2], A2)`.
+
+**Lists of subgroups** are returned as text, as in LiE: `max_sub(E8)` gives
+`"G2F4,C2,A1A2,..."`. Use `max_sub(E8, i)` to get the i-th subgroup as a
+group.
+
+## From LiE programs to Rhai
+
+| LiE | Rhai |
+|---|---|
+| `x = 3` | `let x = 3;` (then `x = 4;`) |
+| `loc x = 3` | `let x = 3;` inside a function or block |
+| `f(int n) = n*n` | `fn f(n) { n * n }` |
+| `if c then a else b fi` | `if c { a } else { b }` |
+| `for i = 1 to n do ... od` | `for i in 1..=n { ... }` |
+| `for i = n downto 1 do ... od` | `for i in (1..=n).rev() { ... }` (or a `while` loop) |
+| `for v row m do ... od` | `for v in m { ... }` |
+| `for x in v do ... od` | `for x in v { ... }` |
+| `while c do ... od` | `while c { ... }` |
+| `v[1]` | `v[0]` |
+| `m[i,j]` | `m[i-1][j-1]` |
+| `size(v)`, `n_rows(m)`, `n_cols(m)` | `v.len()` or `size(v)`, `n_rows(m)`, `n_cols(m)` |
+| `print(x)` | `print(x)` |
+
+Rhai functions cannot see variables defined outside them. Pass what they need
+as arguments. Group literals and all LiE functions are available inside
+functions.
+
+## Deviations from LiE's results
+
+The functions give the same results as the C LiE: the test suite compares
+594 calls with the C program. Exceptions, where LiE has a bug (details in
+`PORTING.md`, §7):
+
+- multiplicities for very large weights (LiE truncates an intermediate
+  product to 16 bits);
+- `v_decomp(v, g)` with a vector argument (it crashes LiE);
+- `res_mat(B3, A6)` (a typo in LiE's database);
+- polynomials are always normalised, so `p / n` drops terms whose
+  coefficient becomes 0 (LiE keeps them).

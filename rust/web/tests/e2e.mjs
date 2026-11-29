@@ -1,0 +1,100 @@
+// End-to-end test of LiE Workbench in headless Chrome.
+//   cd rust && tools/build_web.sh && tools/serve_web.sh 8765 &
+//   cd web/tests && npm install && node e2e.mjs [url] [screenshot-dir]
+// CHROME=/path/to/chrome overrides the browser (default /usr/bin/google-chrome).
+import puppeteer from 'puppeteer-core';
+const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const out = process.argv[3] || '.';
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+await page.setViewport({ width: 1400, height: 1000 });
+await page.goto(url);
+await page.waitForFunction(() => document.getElementById('status').dataset.state === 'ready' && document.querySelectorAll('.cell .pending').length === 0, { timeout: 30000 });
+const lastOut = () => page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return c.querySelector('.cell-out').innerText; });
+async function run(src) {
+  const n = await page.evaluate(() => document.querySelectorAll('.cell').length);
+  await page.click('#code');
+  await page.evaluate(() => { document.getElementById('code').value = ''; });
+  await page.type('#code', src);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((n) => document.querySelectorAll('.cell').length === n + 1 && document.querySelectorAll('.cell .pending').length === 0, { timeout: 60000 }, n);
+  return lastOut();
+}
+const checks = [];
+const check = (name, cond, detail) => checks.push(`${cond ? 'PASS' : 'FAIL'} ${name}${cond ? '' : ' :: ' + detail}`);
+let o = await run('let g = E6; dim([1,0,0,0,0,0], g)');
+check('let + dim', o.includes('27'), o);
+o = await run('dim([0,1,0,0,0,0], g)');
+check('variables persist', o.includes('78'), o);
+o = await run('setdefault(B3)');
+const dg = await page.$eval('#default-group', (e) => e.value);
+check('default group shown', dg === 'B3', dg);
+o = await run('dom_char([1,0,1])');
+check('default group used', o.includes('polynomial'), o);
+o = await run('dim([1,0], A2');
+check('syntax error shown', (await page.evaluate(() => !![...document.querySelectorAll('.cell')].pop().querySelector('.error'))), o);
+o = await run('tensor("x", A2)');
+check('type error shown', o.includes('Valid argument types'), o);
+// default group input
+await page.click('#default-group', { clickCount: 3 });
+await page.type('#default-group', 'G2');
+await page.keyboard.press('Enter');
+await new Promise((r) => setTimeout(r, 300));
+o = await run('dim([1,0])');
+check('default group input', o.includes('7'), o);
+// history: ArrowUp recalls last input
+await page.click('#code');
+await page.keyboard.press('ArrowUp');
+const recalled = await page.$eval('#code', (e) => e.value);
+check('history', recalled === 'dim([1,0])', recalled);
+await page.evaluate(() => { document.getElementById('code').value = ''; });
+// example click
+await page.click('#tab-examples');
+const nBefore = await page.evaluate(() => document.querySelectorAll('.cell').length);
+await page.click('.example:nth-child(7)');
+await page.waitForFunction((n) => document.querySelectorAll('.cell').length === n + 1 && document.querySelectorAll('.cell .pending').length === 0, { timeout: 60000 }, nBefore);
+o = await lastOut();
+check('example run (maximal subgroups)', o.includes('G2F4') && o.includes('polynomial'), o);
+// function search + insert
+await page.click('#tab-functions');
+await page.type('#fn-search', 'plethysm');
+const fnCount = await page.$$eval('#fn-list .fn', (b) => b.length);
+check('function search', fnCount >= 1, fnCount);
+await page.click('#fn-list .fn');
+const inserted = await page.$eval('#code', (e) => e.value);
+check('insert call', inserted === 'plethysm(', inserted);
+await page.evaluate(() => { document.getElementById('code').value = ''; });
+// LiE text toggle
+await page.evaluate(() => [...document.querySelectorAll('.cell')].pop().querySelector('.cell-meta .icon-btn').click());
+const lt = await page.evaluate(() => [...document.querySelectorAll('.cell')].pop().querySelector('.lie-text')?.innerText);
+check('LiE text', !!lt && lt.includes('X['), lt);
+await page.screenshot({ path: out + '/desk-light.png', fullPage: false });
+// Stop a long computation
+await page.click('#code');
+await page.type('#code', 'tensor([2,2,2,2,2,2,2,2],[3,3,3,3,3,3,3,3],E8)');
+await page.keyboard.press('Enter');
+await page.waitForSelector('#stop:not([hidden])', { timeout: 5000 });
+await new Promise((r) => setTimeout(r, 1500));
+await page.click('#stop');
+await page.waitForFunction(() => document.getElementById('status').dataset.state === 'ready', { timeout: 30000 });
+o = await lastOut();
+check('stop', o.includes('Stopped'), o);
+o = await run('dim([1,1], A2)');
+check('works after stop', o.includes('8'), o);
+o = await run('g');
+check('session reset after stop', o.toLowerCase().includes('not found') || o.toLowerCase().includes('variable'), o);
+// dark mode and phone
+await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+await page.screenshot({ path: out + '/desk-dark.png' });
+await page.setViewport({ width: 400, height: 860, isMobile: true });
+await new Promise((r) => setTimeout(r, 300));
+const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+check('no horizontal scroll on phone', !hscroll, 'scrollWidth=' + (await page.evaluate(() => document.documentElement.scrollWidth)));
+await page.screenshot({ path: out + '/phone-dark.png' });
+console.log(checks.join('\n'));
+console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no console errors');
+await browser.close();
+if (errors.length || checks.some((c) => c.startsWith('FAIL'))) process.exit(1);
