@@ -11,6 +11,9 @@
 //! * Coefficients and multiplicities are arbitrary precision [`Integer`]s.
 //! * Indices are 0-based (the LiE language is 1-based).
 
+// Index loops mirror the mathematics (and the C original) more clearly here.
+#![allow(clippy::needless_range_loop)]
+
 pub mod error;
 
 pub use error::{LieError, Result};
@@ -18,11 +21,14 @@ pub use error::{LieError, Result};
 /// Machine integer used for weights, roots and matrix entries (LiE's `entry`).
 pub type Entry = i64;
 pub mod entry;
+pub mod group;
 pub mod integer;
 pub mod matrix;
 pub mod ordering;
 pub mod poly;
+pub mod weyl;
 
+pub use group::{Group, LieType, SimpleGroup};
 pub use integer::Integer;
 pub use matrix::Matrix;
 pub use ordering::Order;

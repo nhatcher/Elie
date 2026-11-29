@@ -9,7 +9,7 @@
 mod common;
 
 use common::{parse_call, parse_value, read_golden, Value};
-use lie::{entry, ordering, Integer, LieError, Matrix, Order, Poly};
+use lie::{entry, ordering, weyl, Group, Integer, LieError, Matrix, Order, Poly};
 
 type R = Result<Value, LieError>;
 
@@ -78,9 +78,95 @@ fn dispatch(name: &str, a: &[Value]) -> Option<R> {
         ("coef_of", 2) => a[0].poly().coef_of(&a[1].vec()).map(Value::Int),
         ("support", 1) => Ok(Value::Mat(a[0].poly().support())),
         ("polynom", 1) => Ok(Value::Poly(Poly::from_matrix(&a[0].mat(), &Integer::ONE))),
-        _ => return dispatch_more(name, a),
+        ("orbit", 2) => weyl::orbit(1000, &a[0].vec(), &a[1].mat()).map(Value::Mat),
+        ("orbit", 3) => weyl::orbit(a[0].entry() as usize, &a[1].vec(), &a[2].mat()).map(Value::Mat),
+        _ => return dispatch_group(name, a),
     };
     Some(r)
+}
+
+fn grp(v: &Value) -> Result<Group, LieError> {
+    v.group().parse::<Group>()
+}
+
+fn mat(m: Matrix) -> R {
+    Ok(Value::Mat(m))
+}
+
+fn vecv(v: Vec<lie::Entry>) -> R {
+    Ok(Value::Vec(v))
+}
+
+fn polyv(p: Poly) -> R {
+    Ok(Value::Poly(p))
+}
+
+/// Group and Weyl group functions (phase 2).
+fn dispatch_group(name: &str, a: &[Value]) -> Option<R> {
+    use Value::*;
+    let g = match a.last() {
+        Some(v @ Group(_)) => match grp(v) {
+            Ok(g) => g,
+            Err(e) => return Some(Err(e)),
+        },
+        _ => return None,
+    };
+    let a = &a[..a.len() - 1];
+    let r = (|| -> R {
+        match (name, a) {
+            ("Cartan", []) => mat(g.cartan()),
+            ("Cartan", [Vec(v), Vec(w)]) => ent(g.cartan_product(v, w)?),
+            ("i_Cartan", []) => mat(g.inverse_cartan()?),
+            ("det_Cartan", []) => ent(g.det_cartan()?),
+            ("exponents", []) => vecv(g.exponents()),
+            ("n_pos_roots", []) => ent(g.num_positive_roots() as i64),
+            ("pos_roots", []) => mat(g.positive_roots()),
+            ("high_root", []) => vecv(g.highest_root()?),
+            ("Lie_rank", []) => ent(g.rank() as i64),
+            ("dim", []) => ent(g.dimension()?),
+            ("adjoint", []) => polyv(g.adjoint()?),
+            ("center", []) => mat(g.center()),
+            ("n_comp", []) => ent(g.num_components() as i64),
+            ("Lie_code", []) => vecv(g.lie_code()?),
+            ("inprod", [Vec(v), Vec(w)]) => ent(g.inner_product(v, w)?),
+            ("norm", [Vec(v)]) => ent(g.inner_product(v, v)?),
+            ("reflection", [Vec(v)]) => mat(g.reflection(v)?),
+            ("W_order", []) => int(g.weyl_order()),
+            ("W_order", [Vec(v)]) => int(g.sub_weyl_order(v)?),
+            ("dominant", [Vec(v)]) => vecv(g.dominant(v)?),
+            ("dominant", [Mat(m)]) => mat(g.dominant_matrix(m)?),
+            ("dominant", [Poly(p)]) => polyv(g.dominant_poly(p)?),
+            ("W_action", [Vec(v), Vec(w)]) => vecv(g.w_action(v, w)?),
+            ("W_action", [Mat(m), Vec(w)]) => mat(g.w_action_matrix(m, w)?),
+            ("W_action", [Poly(p), Vec(w)]) => polyv(g.w_action_poly(p, w)?),
+            ("W_action", [Vec(w)]) => mat(g.weyl_matrix(w)?),
+            ("W_rt_action", [Vec(v), Vec(w)]) => vecv(g.w_rt_action(v, w)?),
+            ("W_rt_action", [Mat(m), Vec(w)]) => mat(g.w_rt_action_matrix(m, w)?),
+            ("W_rt_action", [Vec(w)]) => mat(g.weyl_root_matrix(w)?),
+            ("W_word", [Vec(v)]) => vecv(g.weyl_word(v)?),
+            ("W_word", [Mat(m)]) => vecv(g.weyl_word_of_matrix(m)?),
+            ("length", [Vec(w)]) => ent(g.length(w)? as i64),
+            ("long_word", []) => vecv(g.long_word()?),
+            ("canonical", [Vec(w)]) => vecv(g.canonical(w)?),
+            ("canonical", [Mat(m)]) => mat(g.canonical_matrix(m)?),
+            ("reduce", [Vec(w)]) => vecv(g.reduce(w)?),
+            ("l_reduce", [Vec(l), Vec(w)]) => vecv(g.l_reduce(l, w)?),
+            ("r_reduce", [Vec(w), Vec(r)]) => vecv(g.r_reduce(w, r)?),
+            ("lr_reduce", [Vec(l), Vec(w), Vec(r)]) => vecv(g.lr_reduce(l, w, r)?),
+            ("filter_dom", [Mat(m)]) => mat(g.filter_dominant_matrix(m)?),
+            ("filter_dom", [Poly(p)]) => polyv(g.filter_dominant_poly(p)?),
+            ("W_orbit_size", [Vec(v)]) => int(g.orbit_size(v)?),
+            ("W_orbit", [Vec(v)]) => mat(g.weyl_orbit(v)?),
+            ("W_orbit", [Poly(p)]) => polyv(g.weyl_orbit_poly(p)?),
+            ("W_orbit_graph", [Vec(v)]) => mat(g.weyl_orbit_graph(v)?),
+            ("W_rt_orbit", [Vec(v)]) => mat(g.weyl_root_orbit(v)?),
+            _ => Err(LieError::InvalidArgument(format!("__nodispatch__ {name}"))),
+        }
+    })();
+    match r {
+        Err(LieError::InvalidArgument(m)) if m.starts_with("__nodispatch__") => dispatch_more(name, a),
+        r => Some(r),
+    }
 }
 
 /// Hook for later phases.

@@ -36,6 +36,11 @@ for cases in "$@"; do
         printf ">>> %s\n%s", c[i++], buf; buf = ""
       } else if (line != "") buf = buf line "\n"
     }' "$raw" > "$out"
+  n=$(wc -l < "$input.cases"); m=$(grep -c '^>>>' "$out" || true)
   rm -f "$input" "$input.cases" "$raw"
+  if [ "$n" -ne "$m" ]; then
+    echo "ERROR: $out has $m of $n cases (did Lie.exe crash? the next case is the culprit)" >&2
+    exit 1
+  fi
   echo "wrote $out"
 done
