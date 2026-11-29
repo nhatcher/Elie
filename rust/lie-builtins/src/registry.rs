@@ -31,6 +31,8 @@ pub struct Builtin {
     pub default_group: bool,
     /// One-line description.
     pub doc: &'static str,
+    /// Category, for documentation (set by the registry when adding).
+    pub category: &'static str,
     /// Implementation.
     pub f: BuiltinFn,
 }
@@ -47,6 +49,7 @@ impl Builtin {
 pub struct Registry {
     builtins: Vec<Builtin>,
     by_name: HashMap<&'static str, Vec<usize>>,
+    category: &'static str,
 }
 
 /// Whether a value can be passed for a parameter of type `t`, possibly
@@ -70,11 +73,17 @@ fn coerce_all(args: &[Value], params: &[Type]) -> Option<Vec<Value>> {
 
 impl Registry {
     fn new() -> Registry {
-        Registry { builtins: Vec::new(), by_name: HashMap::new() }
+        Registry { builtins: Vec::new(), by_name: HashMap::new(), category: "" }
     }
 
-    /// Add an overload.
-    pub fn add(&mut self, b: Builtin) {
+    /// Set the category of the built-ins added next.
+    pub fn set_category(&mut self, category: &'static str) {
+        self.category = category;
+    }
+
+    /// Add an overload; its category is the current one.
+    pub fn add(&mut self, mut b: Builtin) {
+        b.category = self.category;
         self.by_name.entry(b.name).or_default().push(self.builtins.len());
         self.builtins.push(b);
     }
