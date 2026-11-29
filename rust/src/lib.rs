@@ -20,6 +20,7 @@ pub use error::{LieError, Result};
 
 /// Machine integer used for weights, roots and matrix entries (LiE's `entry`).
 pub type Entry = i64;
+pub mod coxeter;
 pub mod entry;
 pub mod group;
 pub mod integer;
@@ -27,6 +28,7 @@ pub mod matrix;
 pub mod ordering;
 pub mod poly;
 pub mod rep;
+pub mod subgroups;
 pub mod symmetric;
 pub mod weyl;
 

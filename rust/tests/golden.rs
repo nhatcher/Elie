@@ -9,7 +9,7 @@
 mod common;
 
 use common::{parse_call, parse_value, read_golden, Value};
-use lie::{entry, ordering, rep, symmetric, weyl, Group, Integer, LieError, Matrix, Order, Poly};
+use lie::{coxeter, entry, ordering, rep, subgroups, symmetric, weyl, Group, Integer, LieError, Matrix, Order, Poly};
 
 type R = Result<Value, LieError>;
 
@@ -42,9 +42,9 @@ fn dispatch(name: &str, a: &[Value]) -> Option<R> {
         ("gcd", 1) => entry::gcd_vec(&a[0].vec()).map(|x| Value::Int(x.into())),
         ("sort", 1) => match &a[0] {
             Value::Vec(v) => Ok(Value::Vec(ordering::sort_vec(v))),
-            m => Ok(Value::Mat(ordering::sort_rows(&m.mat(), &Order::LexDecr))),
+            m => Ok(Value::Mat(ordering::sort_rows(&m.mat(), &Order::LexIncr))),
         },
-        ("unique", 1) => Ok(Value::Mat(ordering::unique_rows(&a[0].mat(), &Order::LexDecr))),
+        ("unique", 1) => Ok(Value::Mat(ordering::unique_rows(&a[0].mat(), &Order::LexIncr))),
         // ---- matrices ----
         ("mmul", 2) => a[0].mat().mul(&a[1].mat()).map(Value::Mat),
         ("mvmul", 2) => a[0].mat().mul_vec(&a[1].vec()).map(Value::Vec),
@@ -229,6 +229,22 @@ fn dispatch_group(name: &str, a: &[Value]) -> Option<R> {
             ("spectrum", [x, Vec(t)]) => polyv(rep::spectrum(&g, &as_poly(x), t)?),
             ("collect", [Poly(p), h @ Group(_), Mat(m)]) => polyv(rep::collect(&g, p, &grp(h)?, m, 1)?),
             ("collect", [Poly(p), h @ Group(_), Mat(m), Int(d)]) => polyv(rep::collect(&g, p, &grp(h)?, m, d.to_i64().unwrap())?),
+            // ---- Coxeter groups and subgroups (phase 4) ----
+            ("Bruhat_leq", [Vec(v), Vec(w)]) => ent(coxeter::bruhat_leq(&g, v, w)? as i64),
+            ("Bruhat_desc", [Vec(w)]) => mat(coxeter::bruhat_desc(&g, w)?),
+            ("Bruhat_desc", [Vec(v), Vec(w)]) => mat(coxeter::bruhat_desc_rel(&g, v, w)?),
+            ("R_poly", [Vec(v), Vec(w)]) => polyv(coxeter::r_poly(&g, v, w)?),
+            ("KL_poly", [Vec(v), Vec(w)]) => polyv(coxeter::kl_poly(&g, v, w)?),
+            ("fundam", [Mat(m)]) => mat(subgroups::fundamental_roots(&g, m)?),
+            ("closure", [Mat(m)]) => mat(subgroups::closure(&g, m)?),
+            ("Cartan_type", [Mat(m)]) => Ok(Group(subgroups::cartan_type(&g, m)?.to_string())),
+            ("res_mat", [Mat(m)]) => mat(subgroups::res_mat(&g, m)?),
+            ("res_mat", [h @ Group(_)]) => mat(subgroups::max_sub_res_mat(&g, &grp(h)?, 1)?),
+            ("res_mat", [h @ Group(_), Int(k)]) => mat(subgroups::max_sub_res_mat(&g, &grp(h)?, k.to_i64().unwrap() as usize)?),
+            ("cent_roots", [Vec(t)]) => mat(subgroups::cent_roots(&g, &Matrix::from_rows(std::slice::from_ref(t))?)?),
+            ("cent_roots", [Mat(m)]) => mat(subgroups::cent_roots(&g, m)?),
+            ("centr_type", [Vec(t)]) => Ok(Group(subgroups::centr_type(&g, &Matrix::from_rows(std::slice::from_ref(t))?)?.to_string())),
+            ("centr_type", [Mat(m)]) => Ok(Group(subgroups::centr_type(&g, m)?.to_string())),
             _ => Err(LieError::InvalidArgument(format!("__nodispatch__ {name}"))),
         }
     })();
