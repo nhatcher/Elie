@@ -14,14 +14,14 @@
 -14285714285714285714285
 >>> div(1,0) ;; 1/0
 Division by zero
-(in / at line 16 of file stdin)
+(in / at line 2 of file stdin)
 >>> mod(-7,3) ;; -7%3
 2
 >>> mod(-100000000000000000000001,10) ;; -100000000000000000000001%10
 9
 >>> mod(7,-3) ;; 7%-3
 Remainder should be modulo positive number.
-(in % at line 22 of file stdin)
+(in % at line 2 of file stdin)
 >>> pow(2,100) ;; 2^100
 1267650600228229401496703205376
 >>> pow(-3,41) ;; (-3)^41
@@ -30,7 +30,7 @@ Remainder should be modulo positive number.
 1
 >>> pow(7,-1) ;; 7^-1
 Negative exponent; I cannot compute that power.
-(in ^ at line 30 of file stdin)
+(in ^ at line 2 of file stdin)
 >>> abs(-123456789012345678901234567890) ;; abs(-123456789012345678901234567890)
 123456789012345678901234567890
 >>> vadd([1,2,3],[4,-5,6]) ;; [1,2,3]+[4,-5,6]
@@ -39,7 +39,7 @@ Negative exponent; I cannot compute that power.
 [-3,7,-3]
 >>> vadd([1,2],[1,2,3]) ;; [1,2]+[1,2,3]
 Number of components unequal (2 <-> 3).
-(in + at line 38 of file stdin)
+(in + at line 2 of file stdin)
 >>> vscale(-3,[1,2,3]) ;; -3*[1,2,3]
 [-3,-6,-9]
 >>> vdiv([7,-7,8],2) ;; [7,-7,8]/2
@@ -61,7 +61,7 @@ Number of components unequal (2 <-> 3).
 ]
 >>> mmul([[1,2],[3,4]],[[1,2,3]]) ;; [[1,2],[3,4]]*[[1,2,3]]
 Number columns arg1 unequal number of rows arg2 .
-(in * at line 56 of file stdin)
+(in * at line 2 of file stdin)
 >>> mvmul([[1,2],[3,4]],[5,6]) ;; [[1,2],[3,4]]*[5,6]
 [17,39]
 >>> vmmul([5,6],[[1,2],[3,4]]) ;; [5,6]*[[1,2],[3,4]]

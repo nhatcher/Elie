@@ -280,7 +280,7 @@ null(0,2)
 [1,1]
 >>> high_root(A2A1)
 Only groups with one simple component have a highroot.
-(in high_root at line 77 of file stdin)
+(in high_root at line 1 of file stdin)
 >>> Lie_rank(A2B3T2)
 7
 >>> dim(E8)
@@ -312,7 +312,7 @@ Only groups with one simple component have a highroot.
 [0,4]
 >>> Lie_code(A1A1)
 No liecode for composite groups.
-(in Lie_code at line 99 of file stdin)
+(in Lie_code at line 1 of file stdin)
 >>> inprod([1,2,1],[0,1,1],B3)
 2
 >>> norm([1,2,2],B3)
@@ -325,7 +325,7 @@ No liecode for composite groups.
 0
 >>> Cartan([1,1],[2,1],B2)
  is not a root.
-[2,1](in Cartan at line 111 of file stdin)
+[2,1](in Cartan at line 1 of file stdin)
 >>> reflection([1,1,0],A3)
 [[ 0,-1,1]
 ,[-1, 0,1]
@@ -348,7 +348,7 @@ No liecode for composite groups.
 ]
 >>> reflection([1,0,1],A2A1)
  is not a root.
-[1,0,1](in reflection at line 121 of file stdin)
+[1,0,1](in reflection at line 1 of file stdin)
 >>> W_order(E8)
 696729600
 >>> W_order(A3B2D4T1)
@@ -363,4 +363,4 @@ No liecode for composite groups.
 1
 >>> W_order([9],E8)
  is out of range.
-Reflection 9(in W_order at line 135 of file stdin)
+Reflection 9(in W_order at line 1 of file stdin)

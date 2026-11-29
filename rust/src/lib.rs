@@ -26,6 +26,8 @@ pub mod integer;
 pub mod matrix;
 pub mod ordering;
 pub mod poly;
+pub mod rep;
+pub mod symmetric;
 pub mod weyl;
 
 pub use group::{Group, LieType, SimpleGroup};

@@ -9,7 +9,7 @@
 mod common;
 
 use common::{parse_call, parse_value, read_golden, Value};
-use lie::{entry, ordering, weyl, Group, Integer, LieError, Matrix, Order, Poly};
+use lie::{entry, ordering, rep, symmetric, weyl, Group, Integer, LieError, Matrix, Order, Poly};
 
 type R = Result<Value, LieError>;
 
@@ -80,9 +80,47 @@ fn dispatch(name: &str, a: &[Value]) -> Option<R> {
         ("polynom", 1) => Ok(Value::Poly(Poly::from_matrix(&a[0].mat(), &Integer::ONE))),
         ("orbit", 2) => weyl::orbit(1000, &a[0].vec(), &a[1].mat()).map(Value::Mat),
         ("orbit", 3) => weyl::orbit(a[0].entry() as usize, &a[1].vec(), &a[2].mat()).map(Value::Mat),
+        // ---- symmetric groups (phase 3) ----
+        ("partitions", 1) => symmetric::partitions(a[0].entry()).map(Value::Mat),
+        ("tableaux", 1) => symmetric::tableaux(&a[0].vec()).map(Value::Mat),
+        ("n_tabl", 1) => symmetric::n_tableaux(&a[0].vec()).map(Value::Int),
+        ("class_ord", 1) => symmetric::class_order(&a[0].vec()).map(Value::Int),
+        ("trans_part", 1) => symmetric::check_part(&a[0].vec()).map(|_| Value::Vec(symmetric::transpose_partition(&a[0].vec()))),
+        ("sign_part", 1) => symmetric::sign_part(&a[0].vec()).map(|x| Value::Int(x.into())),
+        ("next_part", 1) => symmetric::next_part(&a[0].vec()).map(Value::Vec),
+        ("next_perm", 1) => Ok(Value::Vec(symmetric::next_perm(&a[0].vec()))),
+        ("next_tabl", 1) => symmetric::next_tableau(&a[0].vec()).map(Value::Vec),
+        ("shape", 1) => symmetric::shape(&a[0].vec()).map(Value::Vec),
+        ("sym_orbit", 1) => Ok(Value::Mat(symmetric::permutations(&a[0].vec()))),
+        ("RS", 1) => symmetric::rs_tableaux(&a[0].vec()).map(Value::Mat),
+        ("RS", 2) => symmetric::rs_permutation(&a[0].vec(), &a[1].vec()).map(Value::Vec),
+        ("sym_char", 1) => symmetric::mn_char(&a[0].vec()).map(Value::Poly),
+        ("sym_char", 2) => symmetric::mn_char_value(&a[0].vec(), &a[1].vec()).map(Value::Int),
+        ("LR_tensor", 2) => match (&a[0], &a[1]) {
+            (Value::Vec(x), Value::Vec(y)) => symmetric::lr_tensor(x, y).map(Value::Poly),
+            (x, y) => symmetric::lr_tensor_poly(&x.poly(), &y.poly()).map(Value::Poly),
+        },
+        ("from_part", 1) => match &a[0] {
+            Value::Vec(v) => symmetric::from_part(v).map(Value::Vec),
+            Value::Mat(m) => symmetric::from_part_matrix(m).map(Value::Mat),
+            p => symmetric::from_part_poly(&p.poly()).map(Value::Poly),
+        },
+        ("to_part", 1) => match &a[0] {
+            Value::Vec(v) => symmetric::to_part(v).map(Value::Vec),
+            Value::Mat(m) => symmetric::to_part_matrix(m).map(Value::Mat),
+            p => symmetric::to_part_poly(&p.poly()).map(Value::Poly),
+        },
         _ => return dispatch_group(name, a),
     };
     Some(r)
+}
+
+/// A vector argument stands for the polynomial `1X[v]`.
+fn as_poly(v: &Value) -> Poly {
+    match v {
+        Value::Vec(v) => Poly::x(v),
+        other => other.poly(),
+    }
 }
 
 fn grp(v: &Value) -> Result<Group, LieError> {
@@ -160,6 +198,37 @@ fn dispatch_group(name: &str, a: &[Value]) -> Option<R> {
             ("W_orbit", [Poly(p)]) => polyv(g.weyl_orbit_poly(p)?),
             ("W_orbit_graph", [Vec(v)]) => mat(g.weyl_orbit_graph(v)?),
             ("W_rt_orbit", [Vec(v)]) => mat(g.weyl_root_orbit(v)?),
+            // ---- representations (phase 3) ----
+            ("dim", [Vec(v)]) => int(rep::dim(&g, v)?),
+            ("dim", [Poly(p)]) => int(rep::dim_poly(&g, p)?),
+            ("dom_weights", [Vec(v)]) => mat(rep::dom_weights(&g, v)?),
+            ("dom_char", [Vec(v)]) => polyv(rep::dom_char(&g, v)?),
+            ("dom_char", [Poly(p)]) => polyv(rep::dom_char_poly(&g, p)?),
+            ("dom_char", [Vec(v), Vec(w)]) => int(rep::dom_char_mult(&g, v, w)?),
+            ("dom_char", [Poly(p), Vec(w)]) => int(rep::dom_char_poly_mult(&g, p, w)?),
+            ("decomp", [Poly(p)]) => polyv(rep::decomp(&g, p)?),
+            ("v_decomp", [Poly(p)]) => polyv(rep::v_decomp(&g, p)?),
+            ("v_decomp", [Vec(v)]) => polyv(rep::v_decomp(&g, &lie::Poly::x(v))?),
+            ("alt_dom", [Poly(p)]) => polyv(rep::alt_dom(&g, p)?),
+            ("alt_dom", [Poly(p), Vec(w)]) => polyv(rep::alt_dom_word(&g, p, w)?),
+            ("alt_W_sum", [Poly(p)]) => polyv(rep::alt_w_sum(&g, p)?),
+            ("alt_W_sum", [Vec(v)]) => polyv(rep::alt_w_sum(&g, &lie::Poly::x(v))?),
+            ("Demazure", [Poly(p)]) => polyv(rep::demazure(&g, p, None)?),
+            ("Demazure", [Poly(p), Vec(w)]) => polyv(rep::demazure(&g, p, Some(w))?),
+            ("tensor", [x, y]) => polyv(rep::tensor(&g, &as_poly(x), &as_poly(y))?),
+            ("tensor", [x, y, Vec(nu)]) => int(rep::tensor_coef(&g, &as_poly(x), &as_poly(y), nu)?),
+            ("p_tensor", [Int(n), x]) => polyv(rep::p_tensor(&g, n.to_i64().unwrap(), &as_poly(x))?),
+            ("contragr", [Vec(v)]) => vecv(rep::contragr(&g, v)?),
+            ("contragr", [Poly(p)]) => polyv(rep::contragr_poly(&g, p)?),
+            ("Adams", [Int(n), x]) => polyv(rep::adams(&g, n.to_i64().unwrap(), &as_poly(x))?),
+            ("sym_tensor", [Int(n), x]) => polyv(rep::sym_alt_tensor(&g, false, n.to_i64().unwrap(), &as_poly(x))?),
+            ("alt_tensor", [Int(n), x]) => polyv(rep::sym_alt_tensor(&g, true, n.to_i64().unwrap(), &as_poly(x))?),
+            ("plethysm", [Vec(l), x]) => polyv(rep::plethysm(&g, l, &as_poly(x))?),
+            ("branch", [Vec(v), h @ Group(_), Mat(m)]) => polyv(rep::branch(&g, v, &grp(h)?, m)?),
+            ("branch", [Poly(p), h @ Group(_), Mat(m)]) => polyv(rep::branch_poly(&g, p, &grp(h)?, m)?),
+            ("spectrum", [x, Vec(t)]) => polyv(rep::spectrum(&g, &as_poly(x), t)?),
+            ("collect", [Poly(p), h @ Group(_), Mat(m)]) => polyv(rep::collect(&g, p, &grp(h)?, m, 1)?),
+            ("collect", [Poly(p), h @ Group(_), Mat(m), Int(d)]) => polyv(rep::collect(&g, p, &grp(h)?, m, d.to_i64().unwrap())?),
             _ => Err(LieError::InvalidArgument(format!("__nodispatch__ {name}"))),
         }
     })();
