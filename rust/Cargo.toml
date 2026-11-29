@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["lie"]
+members = ["lie", "lie-builtins"]
 
 [workspace.package]
 edition = "2024"
@@ -8,6 +8,7 @@ version = "0.1.0"
 
 [workspace.dependencies]
 lie = { path = "lie" }
+lie-builtins = { path = "lie-builtins" }
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
 num-traits = "0.2.19"

@@ -1,59 +1,13 @@
-//! Test support: a reader for values as the C LiE prints them, and for the
-//! literal arguments of golden test cases. This is *not* the LiE language
-//! parser; it only understands literal values.
+//! A reader for LiE values as LiE prints them: integers, vectors
+//! (`[1,2]`), matrices (`[[1,0],[0,1]]`, `null(0,3)`), polynomials
+//! (`2X[1,0] -X[0,1]`) and groups (`A2B3T1`), plus calls whose arguments are
+//! such literals (`dim([1,0],A2)`).
+//!
+//! This is not the LiE language parser: it reads literal values only. It is
+//! used by the golden tests and can read values pasted from LiE sessions.
 
-#![allow(dead_code)]
-
+use crate::value::Value;
 use lie::{Entry, Integer, Matrix, Poly};
-
-/// A LiE value.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Value {
-    Int(Integer),
-    Vec(Vec<Entry>),
-    Mat(Matrix),
-    Poly(Poly),
-    /// A group, in LiE notation such as `A2B3T1`.
-    Group(String),
-}
-
-impl Value {
-    pub fn int(&self) -> Integer {
-        match self {
-            Value::Int(i) => i.clone(),
-            v => panic!("expected integer, got {v:?}"),
-        }
-    }
-    pub fn entry(&self) -> Entry {
-        self.int().to_i64().expect("small integer")
-    }
-    pub fn vec(&self) -> Vec<Entry> {
-        match self {
-            Value::Vec(v) => v.clone(),
-            v => panic!("expected vector, got {v:?}"),
-        }
-    }
-    pub fn mat(&self) -> Matrix {
-        match self {
-            Value::Mat(m) => m.clone(),
-            // An empty vector `[]` also denotes a matrix without rows.
-            Value::Vec(v) if v.is_empty() => Matrix::zero(0, 0),
-            v => panic!("expected matrix, got {v:?}"),
-        }
-    }
-    pub fn poly(&self) -> Poly {
-        match self {
-            Value::Poly(p) => p.clone(),
-            v => panic!("expected polynomial, got {v:?}"),
-        }
-    }
-    pub fn group(&self) -> String {
-        match self {
-            Value::Group(g) => g.clone(),
-            v => panic!("expected group, got {v:?}"),
-        }
-    }
-}
 
 struct Reader<'a> {
     s: &'a [u8],
@@ -145,7 +99,8 @@ impl<'a> Reader<'a> {
                 while self.pos < self.s.len() && self.s[self.pos].is_ascii_alphanumeric() {
                     self.pos += 1;
                 }
-                Ok(Value::Group(String::from_utf8(self.s[start..self.pos].to_vec()).unwrap()))
+                let name = String::from_utf8(self.s[start..self.pos].to_vec()).unwrap();
+                name.parse().map(Value::Grp).map_err(|e: lie::LieError| e.to_string())
             }
             _ => {
                 // Integer, or polynomial: a sum of terms [c]X[...]
@@ -179,7 +134,7 @@ impl<'a> Reader<'a> {
                     first = false;
                 }
                 let n = terms[0].0.len();
-                Poly::from_terms(n, terms).map(Value::Poly).map_err(|e| e.to_string())
+                Poly::from_terms(n, terms).map(Value::Pol).map_err(|e| e.to_string())
             }
         }
     }
@@ -214,24 +169,3 @@ pub fn parse_call(s: &str) -> Result<(String, Vec<Value>), String> {
     Ok((name, args))
 }
 
-/// One golden case: the Rust call, and what LiE printed.
-pub struct Case {
-    pub call: String,
-    pub output: String,
-}
-
-/// Read a `.golden` file produced by `tools/gen_golden.sh`.
-pub fn read_golden(path: &std::path::Path) -> Vec<Case> {
-    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let mut cases: Vec<Case> = Vec::new();
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix(">>> ") {
-            let call = rest.split(";;").next().unwrap().trim().to_string();
-            cases.push(Case { call, output: String::new() });
-        } else if let Some(c) = cases.last_mut() {
-            c.output.push_str(line);
-            c.output.push('\n');
-        }
-    }
-    cases
-}
