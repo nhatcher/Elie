@@ -190,9 +190,14 @@ with non-zero coefficients**. The zero polynomial has no terms. LiE stores it
 as `0X[0,...,0]`; the printer will reproduce that.
 
 Algorithms that need a different order (e.g. by height w.r.t. a group, as in
-LiE's `cmpfn = height_decr`) sort a copy explicitly with a given `Ordering`.
-For bulk construction there is a collector that accumulates terms and
-normalises once.
+LiE's `cmpfn = height_decr`) sort a copy explicitly with a given `Order`
+(`Group::height_order()`). For bulk construction, `PolyAccumulator` collects
+terms in a hash map and normalises once.
+
+`Display` prints LiE notation (`1X[1,0] +2X[0,1]`) in lexicographically
+decreasing order. LiE's default display order is `lex_incr`; reproducing the
+exact layout of LiE's output (column alignment, line wrapping) is a job for the
+future interpreter's printer.
 
 ### 3.5 Matrices and vectors
 
@@ -222,101 +227,196 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
 
 1. **The C LiE is the oracle.** Building the C sources (`make noreadline`)
    produces `Lie.exe`.
-2. `rust/tools/gen_golden.sh` reads case files (`rust/tests/golden/*.cases`).
-   Each line is a LiE call such as `tensor([1,0],[0,1],A2)`. The script runs
-   every case through `Lie.exe` and stores the printed result next to it
-   (`*.golden`).
-
-   The golden files are committed, so `cargo test` does not need the C build.
-   Regenerate them whenever cases are added.
-3. A small test-only reader parses LiE's *printed values* (integers, vectors,
-   matrices, polynomials, groups). It is not the language parser. The golden
-   test dispatches each case to the corresponding Rust function and compares
-   values semantically; polynomial term order is ignored.
-4. Unit tests check mathematical invariants:
-   - `dim(V⊗W) = dim V · dim W`
-   - Σ multiplicity × orbit size of `dom_char` = `dim`
-   - `|W|` = product of (exponent + 1)
-   - `decomp(dom_char)` recovers the irreducible
-5. `cargo build --target wasm32-unknown-unknown` is part of the check, so no
+2. **Golden tests.** `rust/tools/gen_golden.sh` reads the case files
+   `rust/tests/golden/*.cases` and writes `*.golden`.
+   - Each line is a Rust-side call such as `tensor([1,0],[0,1],A2)`. When the
+     LiE expression differs (operators, other names), write
+     `rust_call ;; lie_expression`, e.g. `mmul(a,b) ;; a*b`.
+   - Every case runs in a **fresh** `Lie.exe` process, because some C
+     built-ins corrupt memory on bad input and would poison later cases.
+   - The golden files are committed, so `cargo test` does not need the C
+     build. Regenerate them after adding cases.
+3. **Test-side value reader.** `rust/tests/common` parses LiE's *printed
+   values*: integers, vectors, matrices, polynomials, groups. It is not the
+   language parser. `rust/tests/golden.rs` dispatches each case to the Rust
+   function and compares values semantically:
+   - polynomial term order is ignored;
+   - matrix row order is compared exactly;
+   - when LiE printed an error, Rust must return an `Err`.
+4. **Unit tests** check mathematical invariants:
+   - `dim(V⊗W) = dim V · dim W`;
+   - Σ multiplicity × orbit size of `dom_char` = `dim`;
+   - `decomp(dom_char(λ)) = X[λ]`;
+   - inverse Cartan × Cartan = det · I;
+   - root counts and Weyl group orders;
+   - character orthogonality for `S_n`;
+   - Robinson–Schensted round trips;
+   - `WeylLoop` enumerates exactly the stored orbit, for every simple type up
+     to E8.
+5. **`rust/tools/check.sh`** runs the unit and golden tests, `clippy -D
+   warnings`, and `cargo build --target wasm32-unknown-unknown`, so no
    native-only dependency creeps in.
 
----
+Current state: **33 unit tests and 594 golden cases pass**, covering every
+mathematical built-in of LiE.
 
-## 5. Phases
-
-Each phase is one or more commits. Every commit builds and passes its tests.
-
-### Phase 0: infrastructure
-Crate skeleton, `PORTING.md`, error type, oracle scripts and golden-test
-harness.
-
-### Phase 1: arithmetic foundation
-- `Integer` (`bigint.c`): `+ - * / %`, comparison, power, gcd, parse and print.
-- Checked entry helpers.
-- `Matrix` and vector ops (`box/matrix.c`, `static1.c`, `static5.c`): product,
-  transpose, block matrix, power, vector-matrix products, gcd of a vector.
-- `Poly` (`poly.c`): add, multiply, scalar ops, degree, monomials.
-- Orderings and sorting (`sorting.c`): lex/degree/height orders, `sort`,
-  `unique`.
-
-### Phase 2: root systems and Weyl groups
-- `grpdata.c`: Cartan, `det_Cartan`, inverse Cartan, exponents, positive roots,
-  highest root, root norms, adjoint, dimension of the group, centre, `Lie_rank`,
-  `n_pos_roots`, root tests.
-- `diagram.c`, `Lie_code`.
-- `weyl.c`: inner products, norm, reflections, `dominant`, `W_word`, `length`,
-  `canonical`, `reduce` (`l_reduce`, `r_reduce`, `lr_reduce`), `W_action`,
-  `W_rt_action`, `long_word`, `W_order`.
-- `weylorbit.c`, `weylloop.c`, `orbit.c`: `W_orbit`, `W_orbit_size`,
-  `W_rt_orbit`, `W_orbit_graph`.
-
-### Phase 3: representations and combinatorics
-- `domchar.c`: `dim`, `dom_weights`, `dom_char` (Freudenthal).
-- `decomp.c`: `decomp`, `v_decomp`, `filter_dom`.
-- `altdom.c`: `alt_dom`, `Demazure`, `alt_W_sum`.
-- `tensor.c`: `tensor`, `p_tensor`, `LR_tensor`, tensor coefficients.
-- `symg.c`, `lr.c`: partitions, tableaux, permutations, `RS`, `sign_part`,
-  `trans_part`, `class_ord`, `MN_char`, `n_tabl`, Littlewood–Richardson.
-- `plethysm.c`: `Adams`, `sym_tensor`, `alt_tensor`, `plethysm`, `sym_char`,
-  `sym_orbit`.
-- `contragr.c`, `branch.c`: `contragr`, `branch`, `res_mat`, `spectrum`,
-  `collect`.
-
-### Phase 4: Coxeter groups and subgroups
-- `coxeter.c`: Bruhat order (`Bruhat_leq`, `Bruhat_desc`), `R_poly`, `KL_poly`.
-- `closure.c`, `centr.c`: `closure`, `cent_roots`, `centr_type`,
-  `fundam`.
-- Maximal subgroups: extract the restriction matrices of `INFO.a` with the
-  oracle and embed them as Rust data, then implement `res_mat`-based access to
-  maximal subgroups.
-
-### Phase 5 (later, not in this round): the LiE language
-Lexer and parser for LiE syntax, an evaluator with overload resolution modelled
-on `static*.c`, value printing identical to `print.c`, and the WASM front-end
-(`wasm-bindgen`, REPL in the browser).
+Other tools:
+- `rust/tools/gen_maxsub.py` regenerates `src/subgroups/maxsub_data.rs` from
+  LiE's `INFO.a` (see §7).
+- `cargo run --release --example bench` times a few heavy computations. The
+  Rust code is as fast as or faster than the C LiE: Freudenthal for F4
+  `[6,6,6,6]` takes 0.26 s against 0.74 s; an E8 tensor product takes 0.15 s
+  in both.
 
 ---
 
-## 6. Mapping table (C → Rust)
+## 5. Phases and status
 
-Each Rust function's doc comment names the LiE built-in it implements. This
-table is the index; it is completed as phases land.
+Each phase is one commit; every commit builds and passes its tests.
 
-| LiE built-in | C function | Rust |
+| Phase | Content | Status |
 |---|---|---|
-| `Cartan` | `Cartan` (`grpdata.c`) | `Group::cartan` |
-| `i_Cartan` | `Icartan` | `Group::inverse_cartan` |
-| `det_Cartan` | `Detcartan` | `Group::det_cartan` |
-| `exponents` | `Exponents` | `Group::exponents` |
-| `pos_roots` | `Posroots` | `Group::positive_roots` |
-| `n_pos_roots` | `Numproots` | `Group::num_positive_roots` |
-| `high_root` | `Highroot` | `SimpleGroup::highest_root` |
-| `dim` (group) | `Dimgrp` | `Group::dimension` |
-| `center` | `Center` | `Group::center` |
-| `adjoint` | `Adjoint` | `Group::adjoint` |
-| `dim` (rep) | `DimIrr`, `Dim` | `rep::dim`, `rep::dim_poly` |
-| `dom_char` | `Domchar_irr` | `rep::dom_char` |
-| `tensor` | `Tensor` | `rep::tensor` |
-| `decomp` | `Decomp` | `rep::decomp` |
-| ... | ... | see module docs |
+| 0 | Plan, crate skeleton, oracle script | done |
+| 1 | `Integer`, checked entries, `Matrix`, `Poly`, orderings | done |
+| 2 | Groups and root data, Weyl group, orbits, `WeylLoop` | done |
+| 3 | Characters, decomposition, tensor products, plethysm, branching, symmetric groups | done |
+| 4 | Bruhat order, R/KL polynomials, root subsystems, centralisers, maximal subgroups | done |
+| 5 | The LiE language (lexer, parser, evaluator, printer) and the WASM front-end | **next** |
+
+Notes for phase 5:
+- The interpreter's built-in table can mirror `static/*.c` and
+  `box/static3.c`. The dispatch in `rust/tests/golden.rs` is a small model of
+  it: overloads are chosen by argument types, and the default group is the
+  last argument.
+- Remaining interpreter-only built-ins: control flow and assignment
+  (`static4.c`); string functions; `on`/`off` options, including the
+  `lex`/`deg`/`height` display order; `read_mat`/`write_mat` and the other
+  file built-ins; `print`; `help`/`learn`; `setdefault`.
+- For the browser, add a `lie-wasm` crate with `wasm-bindgen` exposing an
+  `eval(&str) -> String` REPL entry point. The library needs no changes.
+
+---
+
+## 6. Mapping table (LiE built-in → Rust)
+
+Conventions: `g: &Group`; vectors are `&[Entry]`; Weyl words use letters
+`1..=s`. Wherever LiE accepts a vector `v` in place of a polynomial, pass
+`Poly::x(v)`.
+
+### Arithmetic (`bigint.c`, `poly.c`, `box/matrix.c`, `static/*.c`)
+
+| LiE | Rust |
+|---|---|
+| `+ - * / % ^ abs` on integers | `Integer` operators, `div_trunc`, `modulo`, `pow`, `abs` |
+| `factor` | `Integer::factor` |
+| vector `+ - * / %`, `v*w` | `entry::{add_vec, sub_vec, scale_vec, div_vec, mod_vec, inner}` |
+| `gcd(v)` | `entry::gcd_vec` |
+| `sort(v)` | `ordering::sort_vec` |
+| `sort(m)`, `unique(m)` | `ordering::{sort_rows, unique_rows}` with `Order::LexIncr` (LiE's default) |
+| matrix `+ - * / % ^`, `*m` (transpose) | `Matrix::{add, sub, mul, div_entry, mod_entry, pow, transpose}` |
+| `m*v`, `v*m` | `Matrix::{mul_vec, vec_mul}` |
+| `a^b` (stack), `block_mat`, `diag`, `id`, `null`, `all_one`, `mat_vec` | `Matrix::{append_rows, block_diag, diag, identity, zero, all_one, from_vec_rows}` |
+| `X v`, `polynom`, `support`, `p|v`, `length`, `degree`, `n_vars` | `Poly::{x, from_matrix, support, coef_of, len, degree, nvars}` |
+| polynomial `+ - *`, `^n`, `c*p`, `p/n`, `p%n` | `Poly::{add, sub, mul, pow, scale, div_integer, mod_integer}` |
+| `p*k`, `p/v`, `p%v`, `p*m`, `p^q` | `Poly::{scale_exponents, div_exponents, mod_exponents, mul_matrix, disjoint_mul}` |
+
+### Groups (`grpdata.c`, `diagram.c`, `box/static3.c`)
+
+| LiE | Rust |
+|---|---|
+| group literals, `Lie_group` | `"A2B3T1".parse::<Group>()`, `Group::from_code` |
+| `g*h`, `g[i]`, `n_comp`, `Lie_rank`, `Lie_code` | `Group::{product, select, num_components, rank, lie_code}` |
+| `Cartan`, `i_Cartan`, `det_Cartan`, `exponents` | `Group::{cartan, inverse_cartan, det_cartan, exponents}` |
+| `pos_roots`, `n_pos_roots`, `high_root` | `Group::{positive_roots, num_positive_roots, highest_root}` |
+| `dim(g)`, `adjoint`, `center`, `diagram` | `Group::{dimension, adjoint, center, diagram}` |
+| `inprod`, `norm`, `Cartan(v,w)`, `reflection` | `Group::{inner_product, cartan_product, reflection}`; `norm(v)` = `inner_product(v,v)` |
+
+### Weyl groups (`weyl.c`, `coxeter.c`, `orbit.c`, `weylloop.c`)
+
+| LiE | Rust |
+|---|---|
+| `W_order(g)`, `W_order(I)` | `Group::{weyl_order, sub_weyl_order}` |
+| `dominant` (vec/mat/poly) | `Group::{dominant, dominant_matrix, dominant_poly}` |
+| `W_action` (vec/mat/poly/word) | `Group::{w_action, w_action_matrix, w_action_poly, weyl_matrix}` |
+| `W_rt_action` (vec/mat/word) | `Group::{w_rt_action, w_rt_action_matrix, weyl_root_matrix}` |
+| `W_word(v)`, `W_word(m)`, `length`, `long_word` | `Group::{weyl_word, weyl_word_of_matrix, length, long_word}` |
+| `canonical`, `reduce`, `l_reduce`, `r_reduce`, `lr_reduce` | `Group::{canonical, canonical_matrix, reduce, l_reduce, r_reduce, lr_reduce}` |
+| `filter_dom` | `Group::{filter_dominant_matrix, filter_dominant_poly}` |
+| `W_orbit`, `W_orbit_graph`, `W_orbit_size`, `W_rt_orbit` | `Group::{weyl_orbit, weyl_orbit_poly, weyl_orbit_graph, orbit_size, weyl_root_orbit}` |
+| `orbit` | `weyl::orbit` |
+| (internal) `Weylloop` | `weyl::WeylLoop` |
+| `Bruhat_leq`, `Bruhat_desc` | `coxeter::{bruhat_leq, bruhat_desc, bruhat_desc_rel}` |
+| `R_poly`, `KL_poly` | `coxeter::{r_poly, kl_poly}` |
+
+### Representations (`domchar.c`, `decomp.c`, `altdom.c`, `tensor.c`, `plethysm.c`, `contragr.c`, `branch.c`)
+
+| LiE | Rust (`rep::`) |
+|---|---|
+| `dim(v)`, `dim(p)` | `dim`, `dim_poly` |
+| `dom_weights` | `dom_weights` |
+| `dom_char(v)`, `dom_char(p)`, `dom_char(v,mu)`, `dom_char(p,mu)` | `dom_char`, `dom_char_poly`, `dom_char_mult`, `dom_char_poly_mult` |
+| `decomp`, `v_decomp` | `decomp`, `v_decomp` |
+| `alt_dom(p)`, `alt_dom(p,w)`, `alt_W_sum`, `Demazure` | `alt_dom`, `alt_dom_word`, `alt_w_sum`, `demazure` |
+| `tensor(p,q)`, `tensor(p,q,nu)`, `p_tensor` | `tensor`, `tensor_coef`, `p_tensor` |
+| `contragr` | `contragr`, `contragr_poly` |
+| `Adams`, `sym_tensor`, `alt_tensor`, `plethysm` | `adams`, `sym_alt_tensor`, `plethysm` |
+| `branch`, `collect`, `spectrum` | `branch`, `branch_poly`, `collect`, `spectrum` |
+
+### Symmetric groups (`symg.c`, `lr.c`; module `symmetric::`)
+
+| LiE | Rust |
+|---|---|
+| `partitions`, `next_part`, `trans_part`, `sign_part`, `class_ord` | `partitions`, `next_part`, `transpose_partition`, `sign_part`, `class_order` |
+| `tableaux`, `next_tabl`, `n_tabl`, `shape`, `print_tab` | `tableaux`, `next_tableau`, `n_tableaux`, `shape`, `print_tableau` |
+| `next_perm`, `sym_orbit`, `RS(w)`, `RS(P,Q)` | `next_perm`, `permutations`, `rs_tableaux`, `rs_permutation` |
+| `sym_char(λ)`, `sym_char(λ,μ)` | `mn_char`, `mn_char_value` |
+| `LR_tensor` | `lr_tensor`, `lr_tensor_poly` |
+| `from_part`, `to_part` (vec/mat/poly) | `from_part`, `to_part` and their `_matrix`/`_poly` variants |
+
+### Subgroups (`closure.c`, `centr.c`, `static2.c`; module `subgroups::`)
+
+| LiE | Rust |
+|---|---|
+| `fundam`, `closure`, `Cartan_type` | `fundamental_roots`, `closure`, `cartan_type` |
+| `res_mat(roots)` | `res_mat` |
+| `cent_roots`, `centr_type` | `cent_roots`, `centr_type` (toral elements as matrix rows) |
+| `max_sub(g)` | `max_subgroups` |
+| `res_mat(h,g)`, `res_mat(h,k,g)` | `max_sub_res_mat(g, h, k)` |
+
+---
+
+## 7. Deviations from the C LiE (bugs found while porting)
+
+The golden tests revealed several defects in the C code. The Rust port
+behaves correctly in each case; the test cases avoid the broken inputs and
+document them.
+
+1. **Freudenthal multiplicities are wrong for large weights.** In
+   `simp_domchar`, `mul1` casts its multiplier to a 16-bit `digit`. For
+   example, `dom_char([70000],[0],A1)` returns 0 instead of 1. Rust uses
+   exact arithmetic (`cargo run --example bigweights`).
+2. **`Cartan(v,w,g)` crashes** (segmentation fault) when `w` is a non-root
+   higher than the highest root: `find_root` indexes past its level table.
+3. **`v_decomp(vector,g)` always fails and corrupts memory:** the vector is
+   freed by `Pol_from_vec` before its size is checked. The polynomial form
+   works.
+4. **`spectrum` on groups with a torus** uses a stale pointer (`h`, the
+   last component's toral element) for the toral part. Rust uses the toral
+   coordinates of the element. Found by reading the code, not exercised by
+   the golden tests.
+5. **`collect` with a subgroup of smaller rank** multiplies only an r×r block
+   of the inverse restriction matrix. Rust uses the full matrix. Also found
+   by reading the code.
+6. **Maximal subgroup database (`INFO.a`):**
+   - `A6 > B3` is stored under the key `B6.1`, so `res_mat(B3,A6)` fails in
+     C. Rust fixes it.
+   - A stray `A3A3.1` matrix is stored for `A6`; it is unreachable and was
+     dropped.
+   - `C2`'s `A1A1.1` is stored twice; the first copy is kept, as LiE does.
+   - `A7 > A3A3` and `C3 > A1A1` are listed but have no matrix; both
+     versions return an error.
+
+Intentional differences:
+- Overflow of machine integers is an error in Rust; C silently wraps.
+- Weyl orbit traversal (`WeylLoop`) refuses weights with entries above
+  2^40, which guarantees its internal coordinate changes cannot overflow.

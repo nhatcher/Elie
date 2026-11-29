@@ -227,6 +227,29 @@ fn next_tableau_in_place(t: &mut [Entry]) -> bool {
     true
 }
 
+/// The tableau drawn as text, one row per line, entries right-aligned
+/// (LiE's `print_tab`).
+pub fn print_tableau(t: &[Entry]) -> Result<String> {
+    let rows = shape(t)?.len();
+    let n = t.len();
+    let (mut d, mut m) = (2, 10);
+    while n >= m {
+        d += 1;
+        m *= 10;
+    }
+    let mut out = String::new();
+    for r in 1..=rows as Entry {
+        for (i, &x) in t.iter().enumerate() {
+            if x == r {
+                out.push_str(&format!("{:>d$}", i + 1));
+            }
+        }
+        out.push('\n');
+    }
+    out.push('\n');
+    Ok(out)
+}
+
 /// The next standard tableau of the same shape (LiE's `next_tabl`).
 pub fn next_tableau(t: &[Entry]) -> Result<Vec<Entry>> {
     shape(t)?;
@@ -642,6 +665,12 @@ mod tests {
         for mu in parts.iter_rows() {
             assert_eq!(chi.coef_of(mu).unwrap(), mn_char_value(&[3, 2, 1], mu).unwrap(), "{mu:?}");
         }
+    }
+
+    #[test]
+    fn printing() {
+        let t = print_tableau(&[1, 1, 2, 1, 3, 2, 1, 1, 1, 1, 4]).unwrap();
+        assert_eq!(t, "  1  2  4  7  8  9 10\n  3  6\n  5\n 11\n\n");
     }
 
     #[test]

@@ -9,7 +9,20 @@
 //! * Weights, roots and matrices use machine integers ([`Entry`] = `i64`)
 //!   with *checked* arithmetic: overflow yields [`LieError::Overflow`].
 //! * Coefficients and multiplicities are arbitrary precision [`Integer`]s.
-//! * Indices are 0-based (the LiE language is 1-based).
+//! * Indices are 0-based (the LiE language is 1-based); Weyl words keep
+//!   LiE's numbering of simple reflections `1..=s`.
+//!
+//! ```
+//! use lie::{rep, Group, Poly};
+//!
+//! let e8: Group = "E8".parse()?;
+//! assert_eq!(rep::dim(&e8, &[1, 0, 0, 0, 0, 0, 0, 0])?, 3875);
+//!
+//! let a2: Group = "A2".parse()?;
+//! let t = rep::tensor(&a2, &Poly::x(&[1, 0]), &Poly::x(&[0, 1]))?;
+//! assert_eq!(t.to_string(), "1X[1,1] +1X[0,0]");
+//! # Ok::<(), lie::LieError>(())
+//! ```
 
 // Index loops mirror the mathematics (and the C original) more clearly here.
 #![allow(clippy::needless_range_loop)]
