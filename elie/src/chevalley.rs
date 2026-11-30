@@ -178,6 +178,45 @@ impl RootSystem {
         Ok((es.into_iter().map(Option::unwrap).collect(), fs.into_iter().map(Option::unwrap).collect()))
     }
 
+    /// Call `visit(k, e_α, f_α)` for every positive root, keeping in memory
+    /// only the root vectors still needed to build later ones.
+    pub fn for_each_root_vector(
+        &self,
+        e: &[SparseMatrix],
+        f: &[SparseMatrix],
+        mut visit: impl FnMut(usize, &SparseMatrix, &SparseMatrix) -> Result<()>,
+    ) -> Result<()> {
+        let n = self.positive.len();
+        let mut last_use: Vec<Option<usize>> = vec![None; n];
+        for k in 0..n {
+            if let Some((_, b, _)) = self.steps[k] {
+                last_use[b] = Some(k);
+            }
+        }
+        let mut store: Vec<Option<(SparseMatrix, SparseMatrix)>> = vec![None; n];
+        for k in 0..n {
+            let (ek, fk) = match self.steps[k] {
+                None => {
+                    let i = self.positive[k].iter().position(|&x| x == 1).unwrap();
+                    (e[i].clone(), f[i].clone())
+                }
+                Some((i, b, p)) => {
+                    let (eb, fb) = store[b].as_ref().expect("root vector kept until its last use");
+                    let pair = (e[i].commutator(eb)?.div_exact(p + 1)?, f[i].commutator(fb)?.div_exact(-(p + 1))?);
+                    if last_use[b] == Some(k) {
+                        store[b] = None;
+                    }
+                    pair
+                }
+            };
+            visit(k, &ek, &fk)?;
+            if last_use[k].is_some() {
+                store[k] = Some((ek, fk));
+            }
+        }
+        Ok(())
+    }
+
     /// Check that the root vectors form a Chevalley basis together with the
     /// coroots: `[e_α, f_α] = h_α` and `[x_α, x_β] = ±(p+1)·x_{α+β}` for all
     /// roots `α ≠ -β` (and `0` when `α+β` is not a root). `coroot_matrix`

@@ -44,6 +44,7 @@ pub mod ordering;
 pub mod poly;
 pub mod rational;
 pub mod rep;
+pub mod representation;
 pub mod sparse;
 pub mod subgroups;
 pub mod symmetric;

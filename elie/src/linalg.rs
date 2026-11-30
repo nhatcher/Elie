@@ -102,6 +102,97 @@ impl RowSpace {
     }
 }
 
+impl RowSpace {
+    /// The pivot columns of the kept vectors (a set of columns on which they
+    /// are independent).
+    pub fn pivots(&self) -> Vec<usize> {
+        self.rows.iter().map(|r| r.0).collect()
+    }
+}
+
+/// Fast integer coordinates with respect to independent integer vectors
+/// `b_1..b_m`, for vectors known to lie in their span: only the pivot
+/// columns are used, through `D·B_P^{-1}` with a common denominator `D`.
+#[derive(Clone, Debug)]
+pub struct Coordinates {
+    pivots: Vec<usize>,
+    /// `D · B_P^{-1}`, an `m × m` integer matrix.
+    adj: Vec<Vec<Integer>>,
+    denom: Integer,
+}
+
+impl Coordinates {
+    /// Prepare coordinates for the (independent) `basis` vectors.
+    pub fn new(basis: &[Vec<Integer>]) -> Option<Coordinates> {
+        let m = basis.len();
+        let width = basis.first().map_or(0, Vec::len);
+        let mut space = RowSpace::new(width);
+        for b in basis {
+            if !space.try_add(b) {
+                return None;
+            }
+        }
+        let pivots = space.pivots();
+        // Invert the m × m matrix B_P over Q (rows = basis vectors).
+        let mut a: Vec<Vec<Rational>> = basis.iter().map(|b| pivots.iter().map(|&p| Rational::from(b[p].clone())).collect()).collect();
+        let mut inv: Vec<Vec<Rational>> = (0..m).map(|i| (0..m).map(|j| if i == j { Rational::ONE } else { Rational::ZERO }).collect()).collect();
+        for col in 0..m {
+            let piv = (col..m).find(|&r| !a[r][col].is_zero())?;
+            a.swap(col, piv);
+            inv.swap(col, piv);
+            let d = a[col][col].clone();
+            for x in a[col].iter_mut().chain(inv[col].iter_mut()) {
+                *x = x.div(&d).unwrap();
+            }
+            for r in 0..m {
+                if r == col || a[r][col].is_zero() {
+                    continue;
+                }
+                let f = a[r][col].clone();
+                let (pa, pi) = (a[col].clone(), inv[col].clone());
+                for (x, y) in a[r].iter_mut().zip(&pa) {
+                    *x = x.sub(&f.mul(y));
+                }
+                for (x, y) in inv[r].iter_mut().zip(&pi) {
+                    *x = x.sub(&f.mul(y));
+                }
+            }
+        }
+        // v = x·B  ⇒  v_P = x·B_P  ⇒  x = v_P·B_P^{-1}.
+        let mut denom = Integer::ONE;
+        for x in inv.iter().flatten() {
+            let g = denom.gcd(x.denom());
+            denom = (&denom * x.denom()).div_trunc(&g).unwrap();
+        }
+        let adj = inv
+            .iter()
+            .map(|row| row.iter().map(|x| (x.numer() * &denom).div_trunc(x.denom()).unwrap()).collect())
+            .collect();
+        Some(Coordinates { pivots, adj, denom })
+    }
+
+    /// The integer coordinates of `v` (assumed to lie in the span), or
+    /// `None` if they are not integers.
+    pub fn integer_coords(&self, v: &[Integer]) -> Option<Vec<Integer>> {
+        let m = self.pivots.len();
+        let mut x = vec![Integer::ZERO; m];
+        for (k, &p) in self.pivots.iter().enumerate() {
+            if v[p].is_zero() {
+                continue;
+            }
+            for (xj, a) in x.iter_mut().zip(&self.adj[k]) {
+                if !a.is_zero() {
+                    *xj += &v[p] * a;
+                }
+            }
+        }
+        if self.denom.is_one() {
+            return Some(x);
+        }
+        x.iter().map(|xj| if xj.rem_trunc(&self.denom).unwrap().is_zero() { Some(xj.div_trunc(&self.denom).unwrap()) } else { None }).collect()
+    }
+}
+
 /// A basis of the lattice spanned by integer vectors (all of the same
 /// length), in Hermite normal form: pivots positive, entries above each
 /// pivot reduced into `0..pivot`.
@@ -202,6 +293,18 @@ mod tests {
                 assert_eq!(sum, Rational::from(x[col].clone()));
             }
         }
+    }
+
+    #[test]
+    fn fast_coordinates() {
+        let basis = vec![v(&[1, 2, 0, 1]), v(&[0, 2, 2, 3])];
+        let c = Coordinates::new(&basis).unwrap();
+        assert_eq!(c.integer_coords(&v(&[3, 8, 2, 6])).unwrap(), v(&[3, 1]));
+        assert!(c.integer_coords(&v(&[1, 3, 1, 2])).is_none()); // (1, 1/2)
+        let c = Coordinates::new(&[v(&[2, 0]), v(&[0, 3])]).unwrap();
+        assert_eq!(c.integer_coords(&v(&[4, -6])).unwrap(), v(&[2, -2]));
+        assert!(c.integer_coords(&v(&[1, 0])).is_none());
+        assert!(Coordinates::new(&[v(&[1, 1]), v(&[2, 2])]).is_none());
     }
 
     #[test]
