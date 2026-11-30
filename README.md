@@ -4,7 +4,8 @@ Elie is a Rust port of [LiE](http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/),
 the computer algebra package for Lie groups and their representations
 written by Marc van Leeuwen, Arjeh Cohen and Bert Lisser. It uses
 [Rhai](https://rhai.rs) as its scripting language, and its browser version,
-**LiE Notebooks**, runs entirely in the browser through WebAssembly.
+**LiE Notebooks**, runs entirely in the browser through WebAssembly:
+**<https://nhatcher.github.io/Elie/>**.
 
 ## The name
 
@@ -60,6 +61,12 @@ Needs Rust with the `wasm32-unknown-unknown` target, `wasm-pack` and Python 3.
 tools/build_web.sh
 tools/serve_web.sh          # then open the printed address
 ```
+
+## Continuous integration
+
+`.github/workflows/pages.yml` runs `tools/check.sh` on every push and pull
+request. On `main` it also builds LiE Notebooks and publishes it to GitHub
+Pages.
 
 ## Develop
 
