@@ -1,10 +1,13 @@
 //! The values manipulated by LiE built-ins, and their types.
 
+use elie::representation::Representation;
 use elie::{Entry, Group, Integer, LieError, Matrix, Poly, Result};
 use std::fmt;
+use std::sync::Arc;
 
 /// The type of a [`Value`], named as in LiE (`int`, `vec`, `mat`, `pol`,
-/// `grp`, `tex`, `void`).
+/// `grp`, `tex`, `void`), plus `rep` for explicit representations (not in
+/// LiE).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
     /// An arbitrary precision integer.
@@ -19,6 +22,8 @@ pub enum Type {
     Grp,
     /// A text string.
     Tex,
+    /// An irreducible representation given by matrices (not in LiE).
+    Rep,
     /// No value.
     Void,
 }
@@ -33,6 +38,7 @@ impl Type {
             Type::Pol => "pol",
             Type::Grp => "grp",
             Type::Tex => "tex",
+            Type::Rep => "rep",
             Type::Void => "void",
         }
     }
@@ -53,6 +59,7 @@ pub enum Value {
     Pol(Poly),
     Grp(Group),
     Tex(String),
+    Rep(Arc<Representation>),
     Void,
 }
 
@@ -66,6 +73,7 @@ impl Value {
             Value::Pol(_) => Type::Pol,
             Value::Grp(_) => Type::Grp,
             Value::Tex(_) => Type::Tex,
+            Value::Rep(_) => Type::Rep,
             Value::Void => Type::Void,
         }
     }
@@ -141,6 +149,14 @@ impl Value {
             v => panic!("expected tex, got {}", v.ty()),
         }
     }
+
+    /// The representation.
+    pub fn as_rep(&self) -> &Representation {
+        match self {
+            Value::Rep(r) => r,
+            v => panic!("expected rep, got {}", v.ty()),
+        }
+    }
 }
 
 impl From<Integer> for Value {
@@ -170,6 +186,12 @@ impl From<Poly> for Value {
 impl From<Group> for Value {
     fn from(g: Group) -> Self {
         Value::Grp(g)
+    }
+}
+
+impl From<Representation> for Value {
+    fn from(r: Representation) -> Self {
+        Value::Rep(Arc::new(r))
     }
 }
 

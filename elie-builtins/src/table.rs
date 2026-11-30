@@ -11,9 +11,10 @@
 
 use crate::registry::{Builtin, Registry, Session};
 use crate::value::{Type, Value};
-use elie::{coxeter, entry, ordering, rep, subgroups, symmetric, weyl, Entry, Group, Integer, LieError, Matrix, Order, Poly, Result};
+use elie::representation::Representation;
+use elie::{coxeter, entry, ordering, rep, subgroups, symmetric, weyl, Entry, Group, Integer, LieError, Matrix, Order, Poly, Result, SparseMatrix};
 
-use Type::{Grp as G, Int as I, Mat as M, Pol as P, Tex as T, Vec as V, Void as N};
+use Type::{Grp as G, Int as I, Mat as M, Pol as P, Rep as R, Tex as T, Vec as V, Void as N};
 
 macro_rules! add {
     ($r:expr, $name:literal, [$($t:expr),*] -> $res:expr, $dft:expr, $doc:literal, |$s:ident, $a:ident| $body:expr) => {
@@ -79,6 +80,7 @@ pub(crate) fn register_all(r: &mut Registry) {
     groups(r);
     weyl_groups(r);
     representations(r);
+    representation_matrices(r);
     symmetric_groups(r);
     subgroup_functions(r);
     session(r);
@@ -383,6 +385,125 @@ fn subgroup_functions(r: &mut Registry) {
     add!(r, "res_mat", [G, I, G] -> M, false, "Restriction matrix to the k-th (0-based) maximal subgroup of type h.", |_s, a| {
         subgroups::max_sub_res_mat(a[2].as_grp(), a[0].as_grp(), a[1].as_usize()? + 1)?
     });
+}
+
+/// Largest dimension for which `rep_matrices` builds a representation.
+pub const MAX_REP_DIM: usize = 30_000;
+/// Largest dimension for which single matrices are returned densely.
+pub const MAX_DENSE_DIM: usize = 2_000;
+
+fn dense(rep: &Representation, m: &SparseMatrix) -> Result<Matrix> {
+    if rep.dim() > MAX_DENSE_DIM {
+        return Err(LieError::InvalidArgument(format!(
+            "The representation has dimension {}; matrices larger than {MAX_DENSE_DIM}x{MAX_DENSE_DIM} are only available as entries(V, \"e1\").",
+            rep.dim()
+        )));
+    }
+    Ok(m.to_dense())
+}
+
+/// A generator index, 1-based like the nodes of the Dynkin diagram.
+fn generator(i: Entry, n: usize) -> Result<usize> {
+    if i < 1 || i as usize > n {
+        return Err(LieError::InvalidArgument(format!("Generator {i} out of range 1..{n}.")));
+    }
+    Ok(i as usize - 1)
+}
+
+/// The generator named like "e1", "f2", "h3".
+fn named_generator(rep: &Representation, name: &str) -> Result<SparseMatrix> {
+    let bad = || LieError::InvalidArgument(format!("Unknown generator {name:?}: use e1, f1, h1, ...."));
+    let (kind, num) = name.trim().split_at_checked(1).ok_or_else(bad)?;
+    let i: Entry = num.parse().map_err(|_| bad())?;
+    let (s, r) = (rep.group().ss_rank(), rep.group().rank());
+    match kind {
+        "e" => Ok(rep.e(generator(i, s)?)?.clone()),
+        "f" => Ok(rep.f(generator(i, s)?)?.clone()),
+        "h" => rep.h(generator(i, r)?),
+        _ => Err(bad()),
+    }
+}
+
+/// Non-zero entries as rows `[row, column, value]` (0-based positions).
+fn entries(m: &SparseMatrix) -> Result<Matrix> {
+    let rows: Vec<Vec<Entry>> = m.triples().map(|(i, j, x)| vec![i as Entry, j as Entry, x]).collect();
+    Matrix::from_rows_with_cols(3, &rows)
+}
+
+/// How each basis vector was built, one line per vector.
+pub fn basis_text(rep: &Representation) -> String {
+    let mut out = String::new();
+    for (v, w) in rep.weights().iter().enumerate() {
+        let how = match rep.provenance(v) {
+            _ if v == 0 => "highest weight vector".to_string(),
+            Some(p) if p.power == 1 => format!("f{} v{}", p.generator + 1, p.from),
+            Some(p) => format!("f{}^({}) v{}", p.generator + 1, p.power, p.from),
+            None => "lattice basis vector".to_string(),
+        };
+        out.push_str(&format!("v{v}  {}  {how}\n", elie::matrix::vec_to_string(w)));
+    }
+    out.pop();
+    out
+}
+
+fn representation_matrices(r: &mut Registry) {
+    r.set_category("Representation matrices");
+    gadd!(r, "rep_matrices", [V, G] -> R, "The irreducible representation with this highest weight, as integer matrices.", |g, a| {
+        let lambda = a[0].as_vec();
+        g.check_weight(lambda)?;
+        g.check_dominant(lambda)?;
+        let d = rep::dim(g, lambda)?;
+        if d > Integer::from(MAX_REP_DIM) {
+            return Err(LieError::InvalidArgument(format!("The representation has dimension {d}; the limit is {MAX_REP_DIM}.")));
+        }
+        Representation::new(g, lambda)?
+    });
+    add!(r, "e", [R, I] -> M, false, "Matrix of the generator e_i (i = 1..rank, as the Dynkin nodes).", |_s, a| {
+        let v = a[0].as_rep();
+        dense(v, v.e(generator(a[1].as_entry()?, v.group().ss_rank())?)?)?
+    });
+    add!(r, "f", [R, I] -> M, false, "Matrix of the generator f_i (i = 1..rank).", |_s, a| {
+        let v = a[0].as_rep();
+        dense(v, v.f(generator(a[1].as_entry()?, v.group().ss_rank())?)?)?
+    });
+    add!(r, "h", [R, I] -> M, false, "Matrix of h_i (diagonal; i = 1..rank, toral coordinates included).", |_s, a| {
+        let v = a[0].as_rep();
+        dense(v, &v.h(generator(a[1].as_entry()?, v.group().rank())?)?)?
+    });
+    add!(r, "root_matrix", [R, V] -> M, false, "Matrix of the root vector of a root (root coordinates; negative roots give f's).", |_s, a| {
+        let v = a[0].as_rep();
+        dense(v, &v.root_vector(a[1].as_vec())?)?
+    });
+    add!(r, "entries", [R, T] -> M, false, "Non-zero entries [row, column, value] of a generator named \"e1\", \"f2\", \"h1\", ...", |_s, a| {
+        entries(&named_generator(a[0].as_rep(), a[1].as_tex())?)?
+    });
+    add!(r, "entries", [R, V] -> M, false, "Non-zero entries [row, column, value] of the root vector of a root.", |_s, a| {
+        entries(&a[0].as_rep().root_vector(a[1].as_vec())?)?
+    });
+    add!(r, "weights", [R] -> M, false, "The weight of each basis vector, one per row.", |_s, a| {
+        let w = a[0].as_rep().weights();
+        Matrix::from_rows_with_cols(a[0].as_rep().group().rank(), w)?
+    });
+    add!(r, "basis", [R] -> T, false, "How each basis vector is obtained from the highest weight vector.", |_s, a| basis_text(a[0].as_rep()));
+    add!(r, "checks", [R] -> T, false, "The relations verified after the construction.", |_s, a| {
+        a[0].as_rep().checks().iter().map(|c| format!("{} {}", if c.passed { "ok  " } else { "FAIL" }, c.name)).collect::<Vec<_>>().join("\n")
+    });
+    add!(r, "dim", [R] -> I, false, "Dimension of the representation.", |_s, a| int(a[0].as_rep().dim() as Entry));
+    add!(r, "highest_weight", [R] -> V, false, "The highest weight.", |_s, a| a[0].as_rep().highest_weight().to_vec());
+    add!(r, "show_matrices", [R] -> T, false, "All generators e_i, f_i, h_i, printed as LiE matrices.", |_s, a| {
+        let v = a[0].as_rep();
+        let mut out = String::new();
+        for (name, n) in [("e", v.group().ss_rank()), ("f", v.group().ss_rank()), ("h", v.group().rank())] {
+            for i in 1..=n {
+                let m = named_generator(v, &format!("{name}{i}"))?;
+                out.push_str(&format!("{name}{i} =\n{}\n", crate::print::format_mat(&dense(v, &m)?)));
+            }
+        }
+        out.pop();
+        out
+    });
+    add!(r, "==", [R, R] -> I, false, "Equality (same group and highest weight).", |_s, a| boolean(a[0] == a[1]));
+    add!(r, "!=", [R, R] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
 }
 
 fn session(r: &mut Registry) {

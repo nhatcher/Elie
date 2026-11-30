@@ -66,6 +66,7 @@ fn value_json(v: &Value) -> Json {
             ]),
             None => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
         },
+        Value::Rep(r) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_rep(r)))]),
         Value::Void => Json::Null,
     }
 }

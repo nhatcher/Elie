@@ -53,6 +53,7 @@ fn src(v: &Value) -> String {
         }
         Value::Grp(g) => g.to_string(),
         Value::Tex(t) => format!("{t:?}"),
+        Value::Rep(r) => format!("rep_matrices({}, {})", src(&Value::Vec(r.highest_weight().to_vec())), r.group()),
         Value::Void => "()".into(),
     }
 }

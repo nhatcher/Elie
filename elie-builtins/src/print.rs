@@ -133,6 +133,7 @@ pub fn format(v: &Value) -> String {
         Value::Pol(p) => format_pol(p),
         Value::Grp(g) => g.to_string(),
         Value::Tex(t) => t.clone(),
+        Value::Rep(r) => format_rep(r),
         Value::Void => String::new(),
     }
 }
@@ -146,6 +147,12 @@ pub fn format_inline(v: &Value) -> String {
         other => s = format(other),
     }
     s
+}
+
+/// A representation prints as a summary line (its matrices are obtained
+/// with `e`, `f`, `h`, or all at once with `show_matrices`).
+pub fn format_rep(r: &elie::representation::Representation) -> String {
+    format!("Representation {} of {}, dimension {}", format_vec(r.highest_weight()), r.group(), r.dim())
 }
 
 #[cfg(test)]

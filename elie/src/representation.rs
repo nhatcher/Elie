@@ -174,6 +174,20 @@ impl Representation {
     }
 }
 
+/// Two representations are equal when they have the same group and highest
+/// weight (the construction is deterministic).
+impl PartialEq for Representation {
+    fn eq(&self, other: &Self) -> bool {
+        self.group == other.group && self.highest_weight == other.highest_weight
+    }
+}
+
+impl std::fmt::Debug for Representation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Representation({}, {}, dim {})", self.group, crate::matrix::vec_to_string(&self.highest_weight), self.dim())
+    }
+}
+
 fn generator_error(i: usize, n: usize) -> crate::LieError {
     crate::LieError::InvalidArgument(format!("Generator index {} out of range 1..{}.", i + 1, n))
 }

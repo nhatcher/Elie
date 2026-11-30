@@ -86,6 +86,9 @@ pub fn to_value(d: &Dynamic) -> Result<Value, String> {
     if let Some(g) = d.read_lock::<Group>() {
         return Ok(Value::Grp(g.clone()));
     }
+    if let Some(r) = d.read_lock::<Rep>() {
+        return Ok(Value::Rep(r.0.clone()));
+    }
     if let Some(arr) = d.read_lock::<Array>() {
         return array_to_value(&arr);
     }
@@ -128,6 +131,7 @@ pub fn to_dynamic(v: Value) -> Dynamic {
         Value::Pol(p) => Dynamic::from(p),
         Value::Grp(g) => Dynamic::from(g),
         Value::Tex(t) => Dynamic::from(t),
+        Value::Rep(r) => Dynamic::from(Rep(r)),
         Value::Void => Dynamic::UNIT,
     }
 }
@@ -189,6 +193,14 @@ fn tid_pol() -> TypeId {
 fn tid_grp() -> TypeId {
     TypeId::of::<Group>()
 }
+fn tid_rep() -> TypeId {
+    TypeId::of::<Rep>()
+}
+
+/// A representation (`rep_matrices`) as a Rhai value; shared, since it can
+/// be large.
+#[derive(Clone)]
+pub struct Rep(pub std::sync::Arc<elie::representation::Representation>);
 
 fn register_types(engine: &mut Engine) {
     engine.register_type_with_name::<Integer>("Integer");
@@ -200,6 +212,9 @@ fn register_types(engine: &mut Engine) {
     engine.register_fn("to_debug", |x: &mut Poly| print::format_pol(x));
     engine.register_fn("to_string", |x: &mut Group| x.to_string());
     engine.register_fn("to_debug", |x: &mut Group| x.to_string());
+    engine.register_type_with_name::<Rep>("Rep");
+    engine.register_fn("to_string", |x: &mut Rep| print::format_rep(&x.0));
+    engine.register_fn("to_debug", |x: &mut Rep| print::format_rep(&x.0));
     // Big integers.
     engine.register_fn("big", |x: INT| Integer::from(x));
     engine.register_fn("big", |x: Integer| x);
@@ -297,6 +312,7 @@ fn register_operators(engine: &mut Engine, state: &Shared) {
     for op in ["==", "!="] {
         engine.register_raw_fn(op, [tid_pol(), tid_pol()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_grp(), tid_grp()], forward(state, op, true));
+        engine.register_raw_fn(op, [tid_rep(), tid_rep()], forward(state, op, true));
     }
 }
 
@@ -366,6 +382,7 @@ fn rhai_type(t: Type) -> &'static str {
         Type::Pol => "Poly",
         Type::Grp => "Group",
         Type::Tex => "string",
+        Type::Rep => "Rep",
         Type::Void => "()",
     }
 }
@@ -544,6 +561,30 @@ mod tests {
             Ok(_) => r.display().unwrap_or_default(),
             Err(e) => format!("ERROR: {e}"),
         }
+    }
+
+    #[test]
+    fn representation_matrices() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "let V = rep_matrices([1,1], A2); V"), "Representation [1,1] of A2, dimension 8");
+        assert_eq!(ev(&mut l, "dim(V)"), "8");
+        assert_eq!(ev(&mut l, "V.dim()"), "8");
+        assert_eq!(ev(&mut l, "V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)"), "true");
+        assert_eq!(ev(&mut l, "e(V,1) * e(V,2) - e(V,2) * e(V,1) == root_matrix(V, [1,1]) || e(V,1) * e(V,2) - e(V,2) * e(V,1) == -root_matrix(V, [1,1])"), "true");
+        assert_eq!(ev(&mut l, "n_rows(weights(V))"), "8");
+        assert_eq!(ev(&mut l, "weights(V)[0]"), "[1,1]");
+        assert_eq!(ev(&mut l, "highest_weight(V)"), "[1,1]");
+        assert!(ev(&mut l, "basis(V)").starts_with("v0  [1,1]  highest weight vector\nv1"));
+        assert!(!ev(&mut l, "checks(V)").contains("FAIL"));
+        assert_eq!(ev(&mut l, "n_cols(entries(V, \"e1\"))"), "3");
+        assert_eq!(ev(&mut l, "n_rows(entries(V, \"h1\")) == n_rows(entries(V, [0,-1]))"), "false");
+        assert!(ev(&mut l, "show_matrices(rep_matrices([1], A1))").starts_with("e1 =\n[[0,1]\n,[0,0]\n]"));
+        assert!(ev(&mut l, "e(V, 3)").contains("out of range"));
+        assert!(ev(&mut l, "entries(V, \"x1\")").contains("Unknown generator"));
+        assert!(ev(&mut l, "rep_matrices([1,1,1,1], F4)").contains("the limit is"));
+        assert!(ev(&mut l, "rep_matrices([-1,0], A2)").contains("not dominant"));
+        assert_eq!(ev(&mut l, "rep_matrices([1,1], A2) == V"), "true");
+        assert_eq!(ev(&mut l, "setdefault(G2); dim(rep_matrices([1,0]))"), "7");
     }
 
     #[test]
