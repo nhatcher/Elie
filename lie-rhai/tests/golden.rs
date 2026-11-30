@@ -16,6 +16,7 @@ fn golden_cases() -> Vec<(String, String, String)> {
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "golden"))
         .collect();
+    assert!(!files.is_empty(), "no golden files in {}", dir.display());
     files.sort();
     let mut cases = Vec::new();
     for f in files {
