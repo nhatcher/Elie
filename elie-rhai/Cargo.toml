@@ -1,0 +1,14 @@
+[package]
+name = "elie-rhai"
+description = "LiE built-ins for the Rhai scripting language"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+elie.workspace = true
+elie-builtins.workspace = true
+rhai = { version = "1.27", default-features = true }
+
+[features]
+# Needed when compiling for wasm32-unknown-unknown in a browser.
+wasm = ["rhai/wasm-bindgen"]

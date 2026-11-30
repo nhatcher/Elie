@@ -15,7 +15,7 @@ list entries that have no key. Keys not in the list at all (A6 has a
 stray "A3A3.1") are dropped, since LiE cannot reach them either. List
 entries without any matrix (A7 > A3A3, C3 > A1A1) are recorded as None.
 
-Usage: tools/gen_maxsub.py [LIE_DIR]  >  lie/src/subgroups/maxsub_data.rs
+Usage: tools/gen_maxsub.py [LIE_DIR]  >  elie/src/subgroups/maxsub_data.rs
 """
 
 import os

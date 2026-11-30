@@ -1,0 +1,589 @@
+//! # elie-rhai
+//!
+//! LiE for the [Rhai](https://rhai.rs) scripting language. [`LieEngine`] is
+//! a Rhai engine with every LiE built-in of [`elie_builtins::Registry`]
+//! registered, plus:
+//!
+//! * custom types `Integer` (big integers), `Poly` and `Group`;
+//! * vectors and matrices as ordinary Rhai arrays (`[1,0]`,
+//!   `[[1,0],[0,1]]`) with LiE's arithmetic (`+` adds vectors, `*`
+//!   multiplies matrices, ...);
+//! * group literals: an undefined variable named like a group (`E8`,
+//!   `A2B3T1`, `T1`) is that group;
+//! * polynomials built with `X`: `3*X([1,0]) + X([0,1])`;
+//! * `**` for powers (`^` concatenates vectors and matrices, as in LiE);
+//! * `setdefault(G)` so that the group argument can be omitted.
+//!
+//! Variables and functions persist between calls of [`LieEngine::eval`],
+//! like in a REPL session.
+//!
+//! ```
+//! use elie_rhai::LieEngine;
+//!
+//! let mut lie = LieEngine::new();
+//! let r = lie.eval("dim([1,0,0,0,0,0,0,0], E8)");
+//! assert_eq!(r.display().unwrap(), "3875");
+//! let r = lie.eval("let t = tensor([1,0], [0,1], A2); t");
+//! assert_eq!(r.display().unwrap(), "1X[0,0] +1X[1,1]");
+//! ```
+
+use elie::{Group, Integer, Matrix, Poly};
+use elie_builtins::{print, Registry, Session, Type, Value};
+pub use rhai;
+use rhai::{Array, Dynamic, Engine, EvalAltResult, NativeCallContext, Position, Scope, AST, INT};
+use std::any::TypeId;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// Rhai names for registry functions whose LiE names cannot be used: `null`
+/// and `default` are reserved words in Rhai, and `sort`/`reverse` would
+/// shadow Rhai's in-place array methods.
+pub const RENAMED: &[(&str, &str)] = &[("null", "zero"), ("default", "default_group"), ("sort", "sorted"), ("reverse", "reversed")];
+
+/// The Rhai name of a registry function.
+pub fn rhai_name(lie_name: &str) -> &str {
+    RENAMED.iter().find(|(l, _)| *l == lie_name).map_or(lie_name, |(_, r)| r)
+}
+
+/// The registry name of a Rhai function.
+pub fn lie_name(rhai_name: &str) -> &str {
+    RENAMED.iter().find(|(_, r)| *r == rhai_name).map_or(rhai_name, |(l, _)| l)
+}
+
+#[derive(Default)]
+struct State {
+    session: Session,
+    output: Vec<String>,
+}
+
+type Shared = Rc<RefCell<State>>;
+
+fn runtime_error(msg: impl Into<String>, pos: Position) -> Box<EvalAltResult> {
+    Box::new(EvalAltResult::ErrorRuntime(Dynamic::from(msg.into()), pos))
+}
+
+/// Convert a Rhai value to a LiE value. Arrays of integers are vectors,
+/// arrays of such arrays (of equal length) are matrices.
+pub fn to_value(d: &Dynamic) -> Result<Value, String> {
+    if let Ok(i) = d.as_int() {
+        return Ok(Value::int(i));
+    }
+    if let Ok(b) = d.as_bool() {
+        return Ok(Value::bool(b));
+    }
+    if d.is_unit() {
+        return Ok(Value::Void);
+    }
+    if d.is_string() {
+        return Ok(Value::Tex(d.clone().into_string().unwrap()));
+    }
+    if let Some(i) = d.read_lock::<Integer>() {
+        return Ok(Value::Int(i.clone()));
+    }
+    if let Some(p) = d.read_lock::<Poly>() {
+        return Ok(Value::Pol(p.clone()));
+    }
+    if let Some(g) = d.read_lock::<Group>() {
+        return Ok(Value::Grp(g.clone()));
+    }
+    if let Some(arr) = d.read_lock::<Array>() {
+        return array_to_value(&arr);
+    }
+    Err(format!("A value of type {} cannot be passed to LiE functions.", d.type_name()))
+}
+
+fn entry_of(d: &Dynamic) -> Option<elie::Entry> {
+    if let Ok(i) = d.as_int() {
+        return Some(i);
+    }
+    d.read_lock::<Integer>().and_then(|i| i.to_i64())
+}
+
+fn int_row(arr: &Array) -> Option<Vec<elie::Entry>> {
+    arr.iter().map(entry_of).collect()
+}
+
+fn array_to_value(arr: &Array) -> Result<Value, String> {
+    if let Some(v) = int_row(arr) {
+        return Ok(Value::Vec(v));
+    }
+    let rows: Option<Vec<Vec<elie::Entry>>> = arr.iter().map(|r| r.read_lock::<Array>().and_then(|a| int_row(&a))).collect();
+    match rows {
+        Some(rows) => Matrix::from_rows(&rows).map(Value::Mat).map_err(|_| "Matrix rows must have equal lengths.".to_string()),
+        None => Err("Expected a vector (array of integers) or a matrix (array of such arrays).".into()),
+    }
+}
+
+/// Convert a LiE value to a Rhai value; integers that fit become `INT`.
+pub fn to_dynamic(v: Value) -> Dynamic {
+    match v {
+        Value::Int(i) => match i.to_i64() {
+            Some(x) => Dynamic::from_int(x),
+            None => Dynamic::from(i),
+        },
+        Value::Vec(v) => Dynamic::from_array(v.into_iter().map(Dynamic::from_int).collect()),
+        Value::Mat(m) => Dynamic::from_array(
+            m.iter_rows().map(|r| Dynamic::from_array(r.iter().map(|&x| Dynamic::from_int(x)).collect())).collect(),
+        ),
+        Value::Pol(p) => Dynamic::from(p),
+        Value::Grp(g) => Dynamic::from(g),
+        Value::Tex(t) => Dynamic::from(t),
+        Value::Void => Dynamic::UNIT,
+    }
+}
+
+/// Format a Rhai value: LiE values print as in LiE, others as Rhai does.
+pub fn display(d: &Dynamic) -> String {
+    if d.is_bool() {
+        return d.to_string();
+    }
+    match to_value(d) {
+        Ok(v) => print::format(&v),
+        Err(_) => d.to_string(),
+    }
+}
+
+/// Call the registry function `name` on Rhai values.
+fn call_registry(state: &Shared, name: &str, args: &[&Dynamic], pos: Position) -> Result<Value, Box<EvalAltResult>> {
+    let vals = args.iter().map(|d| to_value(d)).collect::<Result<Vec<_>, _>>().map_err(|e| runtime_error(e, pos))?;
+    let mut st = state.borrow_mut();
+    Registry::standard().call(&mut st.session, name, &vals).map_err(|e| runtime_error(e.to_string(), pos))
+}
+
+/// An array as text: LiE notation for vectors and matrices of integers,
+/// Rhai-like `[a, b]` otherwise.
+fn array_string(a: &Array) -> String {
+    match array_to_value(a) {
+        Ok(v) => print::format(&v),
+        Err(_) => {
+            let items: Vec<String> =
+                a.iter().map(|d| if d.is_string() { format!("{:?}", d.clone().into_string().unwrap()) } else { display(d) }).collect();
+            format!("[{}]", items.join(", "))
+        }
+    }
+}
+
+/// A closure forwarding a Rhai call to the registry function `name`.
+fn forward(state: &Shared, name: &'static str, to_bool: bool) -> impl Fn(NativeCallContext, &mut [&mut Dynamic]) -> Result<Dynamic, Box<EvalAltResult>> + 'static {
+    let state = state.clone();
+    move |ctx, args| {
+        let refs: Vec<&Dynamic> = args.iter().map(|d| &**d).collect();
+        let r = call_registry(&state, name, &refs, ctx.call_position())?;
+        Ok(if to_bool { Dynamic::from_bool(!matches!(&r, Value::Int(i) if i.is_zero())) } else { to_dynamic(r) })
+    }
+}
+
+/// Type ids of the Rhai types that carry LiE values.
+fn tid_int() -> TypeId {
+    TypeId::of::<INT>()
+}
+fn tid_big() -> TypeId {
+    TypeId::of::<Integer>()
+}
+fn tid_arr() -> TypeId {
+    TypeId::of::<Array>()
+}
+fn tid_pol() -> TypeId {
+    TypeId::of::<Poly>()
+}
+fn tid_grp() -> TypeId {
+    TypeId::of::<Group>()
+}
+
+fn register_types(engine: &mut Engine) {
+    engine.register_type_with_name::<Integer>("Integer");
+    engine.register_type_with_name::<Poly>("Poly");
+    engine.register_type_with_name::<Group>("Group");
+    engine.register_fn("to_string", |x: &mut Integer| x.to_string());
+    engine.register_fn("to_debug", |x: &mut Integer| x.to_string());
+    engine.register_fn("to_string", |x: &mut Poly| print::format_pol(x));
+    engine.register_fn("to_debug", |x: &mut Poly| print::format_pol(x));
+    engine.register_fn("to_string", |x: &mut Group| x.to_string());
+    engine.register_fn("to_debug", |x: &mut Group| x.to_string());
+    // Big integers.
+    engine.register_fn("big", |x: INT| Integer::from(x));
+    engine.register_fn("big", |x: Integer| x);
+    engine.register_fn("big", |s: &str| -> Result<Integer, Box<EvalAltResult>> {
+        s.parse::<Integer>().map_err(|e| runtime_error(e.to_string(), Position::NONE))
+    });
+    engine.register_fn("to_int", |x: Integer| -> Result<INT, Box<EvalAltResult>> {
+        x.to_i64().ok_or_else(|| runtime_error("Integer too big", Position::NONE))
+    });
+    engine.register_fn("to_int", |x: INT| x);
+    engine.register_fn("is_big", |_x: Integer| true);
+    // LiE formatting of any value; arrays of integers print as LiE vectors
+    // and matrices also with `print` and in string interpolation.
+    engine.register_fn("lie", |x: Dynamic| display(&x));
+    engine.register_fn("to_string", |a: &mut Array| array_string(a));
+    engine.register_fn("print", |a: &mut Array| array_string(a));
+}
+
+/// `INT` arithmetic that never overflows: results that do not fit in an
+/// `INT` become an `Integer` (as LiE promotes to big integers). `%` is
+/// LiE's modulo (result in `0..n`), consistent with `Integer`.
+fn register_int_arithmetic(engine: &mut Engine) {
+    fn big(r: Integer) -> Dynamic {
+        to_dynamic(Value::Int(r))
+    }
+    engine.register_fn("+", |a: INT, b: INT| a.checked_add(b).map_or_else(|| big(Integer::from(a) + Integer::from(b)), Dynamic::from_int));
+    engine.register_fn("-", |a: INT, b: INT| a.checked_sub(b).map_or_else(|| big(Integer::from(a) - Integer::from(b)), Dynamic::from_int));
+    engine.register_fn("*", |a: INT, b: INT| a.checked_mul(b).map_or_else(|| big(Integer::from(a) * Integer::from(b)), Dynamic::from_int));
+    engine.register_fn("-", |a: INT| a.checked_neg().map_or_else(|| big(-Integer::from(a)), Dynamic::from_int));
+    engine.register_fn("**", |a: INT, b: INT| -> Result<Dynamic, Box<EvalAltResult>> {
+        Integer::from(a).pow(&Integer::from(b)).map(big).map_err(|e| runtime_error(e.to_string(), Position::NONE))
+    });
+    engine.register_fn("%", |a: INT, b: INT| -> Result<INT, Box<EvalAltResult>> {
+        elie::entry::modulo(a, b).map_err(|e| runtime_error(e.to_string(), Position::NONE))
+    });
+}
+
+fn register_operators(engine: &mut Engine, state: &Shared) {
+    register_int_arithmetic(engine);
+    let all = [tid_int(), tid_big(), tid_arr(), tid_pol(), tid_grp()];
+    // Binary arithmetic: every combination except INT op INT (built in).
+    for op in ["+", "-", "*", "/", "%"] {
+        for &a in &all {
+            for &b in &all {
+                if a == tid_int() && b == tid_int() {
+                    continue;
+                }
+                engine.register_raw_fn(op, [a, b], forward(state, op, false));
+            }
+        }
+        // Compound assignment on arrays (`v += w` adds vectors), overriding
+        // Rhai's array append. Other types fall back to `x = x op y`.
+        let st = state.clone();
+        engine.register_fn(format!("{op}="), move |ctx: NativeCallContext, a: &mut Array, b: Array| -> Result<(), Box<EvalAltResult>> {
+            let (x, y) = (Dynamic::from_array(a.clone()), Dynamic::from_array(b));
+            let r = to_dynamic(call_registry(&st, op, &[&x, &y], ctx.call_position())?);
+            match r.try_cast::<Array>() {
+                Some(arr) => {
+                    *a = arr;
+                    Ok(())
+                }
+                None => Err(runtime_error(format!("The result of {op} is not an array; write x = x {op} y."), ctx.call_position())),
+            }
+        });
+    }
+    // Powers: `**` (LiE's `^` on numbers, matrices and polynomials).
+    for a in [tid_big(), tid_arr(), tid_pol()] {
+        for b in [tid_int(), tid_big()] {
+            engine.register_raw_fn("**", [a, b], forward(state, "^", false));
+        }
+    }
+    engine.register_raw_fn("**", [tid_int(), tid_big()], forward(state, "^", false));
+    // `^`: concatenation of vectors / matrices, disjoint product of polynomials.
+    engine.register_raw_fn("^", [tid_arr(), tid_arr()], forward(state, "^", false));
+    engine.register_raw_fn("^", [tid_pol(), tid_pol()], forward(state, "^", false));
+    // `|`: coefficient of a monomial, or index of a row.
+    engine.register_raw_fn("|", [tid_pol(), tid_arr()], forward(state, "|", false));
+    engine.register_raw_fn("|", [tid_arr(), tid_arr()], forward(state, "|", false));
+    // Unary minus.
+    for a in [tid_big(), tid_arr(), tid_pol()] {
+        engine.register_raw_fn("-", [a], forward(state, "-", false));
+    }
+    // Comparisons.
+    let nums = [tid_int(), tid_big()];
+    for op in ["==", "!=", "<", ">", "<=", ">="] {
+        for &a in &nums {
+            for &b in &nums {
+                if a == tid_int() && b == tid_int() {
+                    continue;
+                }
+                engine.register_raw_fn(op, [a, b], forward(state, op, true));
+            }
+        }
+    }
+    for op in ["==", "!="] {
+        engine.register_raw_fn(op, [tid_pol(), tid_pol()], forward(state, op, true));
+        engine.register_raw_fn(op, [tid_grp(), tid_grp()], forward(state, op, true));
+    }
+}
+
+fn register_builtins(engine: &mut Engine, state: &Shared) {
+    let reg = Registry::standard();
+    for name in reg.names() {
+        if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            continue; // operators are registered separately
+        }
+        let mut arities: Vec<usize> = Vec::new();
+        for b in reg.overloads(name) {
+            arities.push(b.params.len());
+            if b.default_group {
+                arities.push(b.params.len() - 1);
+            }
+        }
+        arities.sort_unstable();
+        arities.dedup();
+        for n in arities {
+            engine.register_raw_fn(rhai_name(name), vec![TypeId::of::<Dynamic>(); n], forward(state, name, false));
+        }
+    }
+}
+
+/// Is `name` written like a group (`E8`, `A2B3T1`, `T2`)?
+fn looks_like_group(name: &str) -> bool {
+    let b = name.as_bytes();
+    if b.is_empty() || !b[0].is_ascii_uppercase() {
+        return false;
+    }
+    let mut i = 0;
+    while i < b.len() {
+        if !matches!(b[i], b'A'..=b'G' | b'T') {
+            return false;
+        }
+        i += 1;
+        let start = i;
+        while i < b.len() && b[i].is_ascii_digit() {
+            i += 1;
+        }
+        if i == start {
+            return false;
+        }
+    }
+    true
+}
+
+/// Documentation of a function as Rhai users see it.
+#[derive(Clone, Debug)]
+pub struct FunctionDoc {
+    /// Rhai name.
+    pub name: String,
+    /// Category.
+    pub category: &'static str,
+    /// Signatures with Rhai type names; an optional group is shown as
+    /// `[Group]`.
+    pub signature: String,
+    /// Description.
+    pub doc: &'static str,
+}
+
+fn rhai_type(t: Type) -> &'static str {
+    match t {
+        Type::Int => "int",
+        Type::Vec => "vector",
+        Type::Mat => "matrix",
+        Type::Pol => "Poly",
+        Type::Grp => "Group",
+        Type::Tex => "string",
+        Type::Void => "()",
+    }
+}
+
+/// Documentation of every named LiE function (operators excluded).
+pub fn function_docs() -> Vec<FunctionDoc> {
+    let reg = Registry::standard();
+    let mut docs = Vec::new();
+    for b in reg.builtins() {
+        if !b.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            continue;
+        }
+        let n = b.params.len();
+        let params: Vec<String> = b
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, &t)| if b.default_group && i == n - 1 { "[Group]".to_string() } else { rhai_type(t).to_string() })
+            .collect();
+        let result = if b.result == Type::Void { String::new() } else { format!(" -> {}", rhai_type(b.result)) };
+        docs.push(FunctionDoc {
+            name: rhai_name(b.name).to_string(),
+            category: b.category,
+            signature: format!("{}({}){result}", rhai_name(b.name), params.join(", ")),
+            doc: b.doc,
+        });
+    }
+    docs
+}
+
+/// Help text for a function name, or a summary of all names.
+pub fn help(name: &str) -> String {
+    let docs = function_docs();
+    if name.is_empty() {
+        let mut names: Vec<String> = docs.iter().map(|d| d.name.clone()).collect();
+        names.sort_unstable_by_key(|n| n.to_lowercase());
+        names.dedup();
+        return format!("LiE functions (use help(\"name\") for details):\n{}", names.join(", "));
+    }
+    let lines: Vec<String> = docs.iter().filter(|d| d.name == name).map(|d| format!("{}\n    {}", d.signature, d.doc)).collect();
+    if lines.is_empty() { format!("No LiE function named {name}.") } else { lines.join("\n") }
+}
+
+/// The result of evaluating some source.
+#[derive(Clone, Debug)]
+pub struct Evaluation {
+    /// Lines written with `print` and `debug`.
+    pub output: Vec<String>,
+    /// The value of the last expression, or the error.
+    pub result: Result<Dynamic, String>,
+}
+
+impl Evaluation {
+    /// The result formatted for display (`None` for `()` or an error).
+    pub fn display(&self) -> Option<String> {
+        match &self.result {
+            Ok(d) if d.is_unit() => None,
+            Ok(d) => Some(display(d)),
+            Err(_) => None,
+        }
+    }
+
+    /// The result as a LiE value, if it is one (booleans are not).
+    pub fn value(&self) -> Option<Value> {
+        self.result.as_ref().ok().filter(|d| !d.is_bool()).and_then(|d| to_value(d).ok())
+    }
+}
+
+/// A Rhai engine with LiE, and a persistent session (variables, functions,
+/// default group).
+pub struct LieEngine {
+    engine: Engine,
+    scope: Scope<'static>,
+    functions: AST,
+    state: Shared,
+}
+
+impl Default for LieEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LieEngine {
+    /// A fresh session.
+    #[allow(deprecated)] // `on_var` is marked volatile, not deprecated
+    pub fn new() -> LieEngine {
+        let state: Shared = Rc::new(RefCell::new(State::default()));
+        let mut engine = Engine::new();
+        engine.set_max_expr_depths(256, 256);
+        // Fast operators (on by default) evaluate built-in operators such as
+        // array `+` (concatenation) before looking at registered overloads;
+        // LiE needs its own meaning for them.
+        engine.set_fast_operators(false);
+        // The optimizer folds constant expressions with Rhai's built-in
+        // semantics (e.g. array formatting); keep evaluation uniform.
+        engine.set_optimization_level(rhai::OptimizationLevel::None);
+        register_types(&mut engine);
+        register_operators(&mut engine, &state);
+        register_builtins(&mut engine, &state);
+        engine.register_fn("help", || help(""));
+        engine.register_fn("help", |name: &str| help(name));
+        engine.on_var(|name, _index, ctx| {
+            if !looks_like_group(name) || ctx.scope().contains(name) {
+                return Ok(None);
+            }
+            match name.parse::<Group>() {
+                Ok(g) => Ok(Some(Dynamic::from(g))),
+                Err(e) => Err(runtime_error(format!("{e} (non-existent Lie group)"), Position::NONE)),
+            }
+        });
+        let out = state.clone();
+        engine.on_print(move |s| out.borrow_mut().output.push(s.to_string()));
+        let out = state.clone();
+        engine.on_debug(move |s, _src, _pos| out.borrow_mut().output.push(s.to_string()));
+        LieEngine { engine, scope: Scope::new(), functions: AST::empty(), state }
+    }
+
+    /// The underlying Rhai engine (to register more functions).
+    pub fn engine_mut(&mut self) -> &mut Engine {
+        &mut self.engine
+    }
+
+    /// The default group, if set.
+    pub fn default_group(&self) -> Option<Group> {
+        self.state.borrow().session.default_group.clone()
+    }
+
+    /// Set or clear the default group.
+    pub fn set_default_group(&mut self, g: Option<Group>) {
+        self.state.borrow_mut().session.default_group = g;
+    }
+
+    /// Names of the variables defined in the session.
+    pub fn variables(&self) -> Vec<String> {
+        self.scope.iter().map(|(n, _, _)| n.to_string()).collect()
+    }
+
+    /// Evaluate source code in the session: variables declared with `let`
+    /// and functions defined with `fn` remain available afterwards.
+    pub fn eval(&mut self, src: &str) -> Evaluation {
+        self.state.borrow_mut().output.clear();
+        let result = self.run(src);
+        let output = std::mem::take(&mut self.state.borrow_mut().output);
+        Evaluation { output, result }
+    }
+
+    fn run(&mut self, src: &str) -> Result<Dynamic, String> {
+        let ast = self.engine.compile_with_scope(&self.scope, src).map_err(|e| e.to_string())?;
+        let full = self.functions.merge(&ast);
+        let r = self.engine.eval_ast_with_scope::<Dynamic>(&mut self.scope, &full).map_err(|e| clean_error(&e));
+        self.functions = full.clone_functions_only();
+        r
+    }
+}
+
+/// Rhai error messages, without the noise of nested function-call frames.
+fn clean_error(e: &EvalAltResult) -> String {
+    match e {
+        EvalAltResult::ErrorInFunctionCall(_, _, inner, _) => clean_error(inner),
+        EvalAltResult::ErrorRuntime(msg, pos) => {
+            let m = msg.clone().into_string().unwrap_or_else(|_| msg.to_string());
+            if pos.is_none() { m } else { format!("{m} ({pos})") }
+        }
+        other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ev(lie: &mut LieEngine, src: &str) -> String {
+        let r = lie.eval(src);
+        match &r.result {
+            Ok(_) => r.display().unwrap_or_default(),
+            Err(e) => format!("ERROR: {e}"),
+        }
+    }
+
+    #[test]
+    fn basics() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "dim([1,0,0,0,0,0,0,0], E8)"), "3875");
+        assert_eq!(ev(&mut l, "[1,2] + [3,4]"), "[4,6]");
+        assert_eq!(ev(&mut l, "[[1,2],[3,4]] * [[0,1],[1,0]]"), "[[2,1]\n,[4,3]\n]");
+        assert_eq!(ev(&mut l, "[1,2] ^ [3]"), "[1,2,3]");
+        assert_eq!(ev(&mut l, "let v = [1,0]; v += [0,1]; v"), "[1,1]");
+        assert_eq!(ev(&mut l, "3 * X([1,0]) - X([0,1])"), "-1X[0,1] + 3X[1,0]");
+        assert_eq!(ev(&mut l, "W_order(E8) * W_order(E8)"), "485432135516160000");
+        assert_eq!(ev(&mut l, "W_order(E8) ** 3"), "338214937605319950336000000");
+        assert_eq!(ev(&mut l, "big(2) ** 100"), "1267650600228229401496703205376");
+        assert_eq!(ev(&mut l, "2 ** 100"), "1267650600228229401496703205376");
+        assert_eq!(ev(&mut l, "9223372036854775807 + 1 - 1"), "9223372036854775807");
+        assert_eq!(ev(&mut l, "-7 % 3"), "2");
+        assert_eq!(ev(&mut l, "let s = 0; for i in 1..=10 { s += i } s"), "55");
+        assert_eq!(ev(&mut l, "A2 * B3 * T1"), "A2B3T1");
+        assert_eq!(ev(&mut l, "W_order(E8) > 1000"), "true");
+        assert_eq!(ev(&mut l, "X([1,0]) | [1,0]"), "1");
+        assert_eq!(ev(&mut l, "zero(2,2)"), "[[0,0]\n,[0,0]\n]");
+        assert_eq!(ev(&mut l, "sorted([3,1,2])"), "[3,2,1]");
+        assert_eq!(ev(&mut l, "let a = [3,1,2]; a.sort(); a"), "[1,2,3]");
+    }
+
+    #[test]
+    fn session_state() {
+        let mut l = LieEngine::new();
+        assert!(ev(&mut l, "dim([1,0])").contains("Defaultgroup"));
+        ev(&mut l, "setdefault(A2)");
+        assert_eq!(ev(&mut l, "dim([1,1])"), "8");
+        ev(&mut l, "let x = 5; fn sq(n) { n * n }");
+        assert_eq!(ev(&mut l, "sq(x)"), "25");
+        assert_eq!(ev(&mut l, "let E8 = 3; E8 + 1"), "4");
+        assert!(ev(&mut l, "D2").starts_with("ERROR"));
+        assert!(ev(&mut l, "dim(\"x\", A2)").contains("Valid argument types"));
+        let r = l.eval("print(\"hello\"); print(X([1]))");
+        assert_eq!(r.output, vec!["hello", "1X[1]"]);
+        let r = l.eval("print([1,2]); print(`v=${[3,4]}`); print([\"a\", 1])");
+        assert_eq!(r.output, vec!["[1,2]", "v=[3,4]", "[\"a\", 1]"]);
+    }
+}

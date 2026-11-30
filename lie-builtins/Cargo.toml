@@ -1,8 +1,0 @@
-[package]
-name = "lie-builtins"
-description = "Language-neutral layer of LiE built-in functions: values, overload resolution, printing"
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-lie.workspace = true

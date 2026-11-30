@@ -2,7 +2,7 @@
 
 LiE's functions are available in [Rhai](https://rhai.rs), a small scripting
 language with a syntax close to Rust and JavaScript. This is the language of
-the **LiE Workbench** web page and of the `lie-rhai` crate. This guide covers
+the **LiE Notebooks** web page and of the `elie-rhai` crate. This guide covers
 what LiE users need to know. For Rhai itself (loops, closures, strings,
 maps), see the [Rhai book](https://rhai.rs/book/).
 

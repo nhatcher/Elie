@@ -1,7 +1,7 @@
-// LiE Workbench worker: runs the WebAssembly LiE/Rhai engine off the main
+// LiE Notebooks worker: runs the WebAssembly LiE/Rhai engine off the main
 // thread, so long computations never freeze the page and can be stopped by
 // terminating the worker.
-import init, { Session, functions, examples, version } from './pkg/lie_wasm.js';
+import init, { Session, functions, examples, version } from './pkg/elie_wasm.js';
 
 let session = null;
 

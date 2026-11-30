@@ -1,4 +1,4 @@
-# Porting LiE to Rust
+# Porting LiE to Rust (Elie)
 
 This document explains how the LiE C sources were organised, how the Rust port
 is structured, the design decisions taken, and the order in which the port
@@ -14,11 +14,11 @@ git worktree add ../lie-c c-original && (cd ../lie-c && make noreadline)
 ```
 
 The port has two parts:
-- the **library** (crate `lie`), which runs natively and in the browser via
+- the **library** (crate `elie`), which runs natively and in the browser via
   **WebAssembly**;
 - a **front end** that lets people use it. For now that is the
   [Rhai](https://rhai.rs) scripting language and the browser page **LiE
-  Workbench** (§8). Rhai replaces LiE's own language for the time being.
+  Notebooks** (§8). Rhai replaces LiE's own language for the time being.
 
 The built-ins sit in a language-neutral layer, so that LiE's own language can
 be added later as a second front end (§8.3). User documentation of the Rhai
@@ -96,7 +96,7 @@ in the basis of fundamental weights and whose coefficients are multiplicities.
 
 ```
 ./                        Cargo workspace (repository root)
-├── lie/                  the library (no front-end code, no wasm-specific code)
+├── elie/                  the library (no front-end code, no wasm-specific code)
 │   └── src/
 │       ├── integer.rs    Integer: small-int fast path + num-bigint (bigint.c)
 │       ├── entry.rs      checked i64 helpers and vector operations
@@ -113,12 +113,12 @@ in the basis of fundamental weights and whose coefficients are multiplicities.
 │       ├── coxeter.rs    Bruhat order, R- and KL-polynomials (coxeter.c)
 │       └── subgroups/    root subsystems, centralisers, maximal subgroups
 │                         (closure.c, centr.c, INFO.a data)
-├── lie-builtins/         language-neutral layer: Value, Registry of all LiE
+├── elie-builtins/         language-neutral layer: Value, Registry of all LiE
 │                         built-ins with overloads, Session (default group),
 │                         LiE-exact printing, literal reader (§8.1)
-├── lie-rhai/             LiE for Rhai: LieEngine (§8.2)
-├── lie-wasm/             wasm-bindgen API for the browser
-├── web/                  the LiE Workbench page (page.html, worker.js)
+├── elie-rhai/             LiE for Rhai: LieEngine (§8.2)
+├── elie-wasm/             wasm-bindgen API for the browser
+├── web/                  the LiE Notebooks page (page.html, worker.js)
 ├── tests/                golden test data from the C LiE (§4)
 ├── LANGUAGE.md           user guide for the Rhai flavour
 └── tools/                check.sh, gen_golden.sh, gen_maxsub.py,
@@ -256,16 +256,16 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
      built-ins corrupt memory on bad input and would poison later cases.
    - The golden files are committed, so `cargo test` does not need the C
      build. Regenerate them after adding cases.
-3. **Value reader.** `lie_builtins::literal` parses LiE's *printed values*:
+3. **Value reader.** `elie_builtins::literal` parses LiE's *printed values*:
    integers, vectors, matrices, polynomials, groups. It is not the language
    parser. The golden cases run twice:
-   - `lie-builtins/tests/golden.rs` calls the registry and compares values
+   - `elie-builtins/tests/golden.rs` calls the registry and compares values
      semantically: polynomial term order is ignored, matrix row order is
      compared exactly, and when LiE printed an error the call must fail. It
      also compares the **printed text** with LiE's output, character for
      character (560 of the 594 cases; the rest are errors or equivalent
      forms);
-   - `lie-rhai/tests/golden.rs` renders every case as Rhai source and
+   - `elie-rhai/tests/golden.rs` renders every case as Rhai source and
      evaluates it with `LieEngine`.
 4. **Unit tests** check mathematical invariants:
    - `dim(V⊗W) = dim V · dim W`;
@@ -292,7 +292,7 @@ and through Rhai), the front-end tests and the browser checks all pass. They
 cover every mathematical built-in of LiE.
 
 Other tools:
-- `tools/gen_maxsub.py LIE_DIR` regenerates `lie/src/subgroups/maxsub_data.rs`
+- `tools/gen_maxsub.py LIE_DIR` regenerates `elie/src/subgroups/maxsub_data.rs`
   from LiE's `INFO.a` in a C build (see §7).
 - `cargo run --release --example bench` times a few heavy computations. The
   Rust code is as fast as or faster than the C LiE: Freudenthal for F4
@@ -312,7 +312,7 @@ Each phase is one commit; every commit builds and passes its tests.
 | 2 | Groups and root data, Weyl group, orbits, `WeylLoop` | done |
 | 3 | Characters, decomposition, tensor products, plethysm, branching, symmetric groups | done |
 | 4 | Bruhat order, R/KL polynomials, root subsystems, centralisers, maximal subgroups | done |
-| 5 | Front ends: workspace, `lie-builtins`, `lie-rhai`, `lie-wasm`, LiE Workbench page, documentation | done |
+| 5 | Front ends: workspace, `elie-builtins`, `elie-rhai`, `elie-wasm`, LiE Notebooks page, documentation | done |
 | later | LiE's own language as a second front end (§8.3) | planned |
 
 ---
@@ -320,7 +320,7 @@ Each phase is one commit; every commit builds and passes its tests.
 ## 6. Mapping table (LiE built-in → Rust)
 
 This table maps LiE built-ins to library functions. The registry in
-`lie-builtins` (and so Rhai) exposes them under their LiE names; the Rhai
+`elie-builtins` (and so Rhai) exposes them under their LiE names; the Rhai
 names that differ are listed in §8.2.
 
 Conventions: `g: &Group`; vectors are `&[Entry]`; Weyl words use letters
@@ -451,7 +451,7 @@ Intentional differences:
 
 ## 8. Front ends
 
-### 8.1 `lie-builtins`: the language-neutral layer
+### 8.1 `elie-builtins`: the language-neutral layer
 
 Everything a front end needs to know about LiE's built-ins lives here, so
 that no front end re-implements it:
@@ -472,7 +472,7 @@ Conventions of the registry, which a front end may translate:
   `max_sub(g,i)`, `res_mat(h,k,g)`, `m|v`); Weyl words keep letters 1..r;
 - LiE's unary `*m` and `!v` are `transpose` and `reverse`.
 
-### 8.2 `lie-rhai`: LiE for Rhai
+### 8.2 `elie-rhai`: LiE for Rhai
 
 `LieEngine` wraps a Rhai engine with the registry, as Rhai built-in functions:
 - custom types `Integer`, `Poly` and `Group`; vectors and matrices are plain
@@ -505,7 +505,7 @@ A LiE-syntax front end (`lie-lang`) would add:
 - an evaluator with LiE's statements (`if/fi`, `for/od`, `while/od`, `loc`,
   function definitions with typed parameters).
 
-It would reuse `lie-builtins` unchanged for:
+It would reuse `elie-builtins` unchanged for:
 - function calls and operators (`Registry::call`);
 - the default group (`Session`);
 - printing (`print`), which already matches the C LiE exactly.
@@ -515,9 +515,9 @@ It would translate the registry's conventions back to LiE's: 1-based indices,
 behaviour of every built-in in LiE syntax (the `;;` part of each case), so
 they can be run directly through such an interpreter.
 
-### 8.4 LiE Workbench (the browser page)
+### 8.4 LiE Notebooks (the browser page)
 
-- `lie-wasm` exposes a `Session` with `eval(source) -> JSON`, where
+- `elie-wasm` exposes a `Session` with `eval(source) -> JSON`, where
   structured values let the page render matrices, polynomials and groups.
   Text that is exactly `diagram(g)` of some group is returned as a
   `diagram` value with the group's components, so the page draws it.

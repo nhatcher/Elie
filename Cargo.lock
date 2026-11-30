@@ -89,6 +89,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
+name = "elie"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
+name = "elie-builtins"
+version = "0.1.0"
+dependencies = [
+ "elie",
+]
+
+[[package]]
+name = "elie-rhai"
+version = "0.1.0"
+dependencies = [
+ "elie",
+ "elie-builtins",
+ "rhai",
+]
+
+[[package]]
+name = "elie-wasm"
+version = "0.1.0"
+dependencies = [
+ "elie",
+ "elie-builtins",
+ "elie-rhai",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -161,41 +196,6 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
-
-[[package]]
-name = "lie"
-version = "0.1.0"
-dependencies = [
- "num-bigint",
- "num-integer",
- "num-traits",
-]
-
-[[package]]
-name = "lie-builtins"
-version = "0.1.0"
-dependencies = [
- "lie",
-]
-
-[[package]]
-name = "lie-rhai"
-version = "0.1.0"
-dependencies = [
- "lie",
- "lie-builtins",
- "rhai",
-]
-
-[[package]]
-name = "lie-wasm"
-version = "0.1.0"
-dependencies = [
- "lie",
- "lie-builtins",
- "lie-rhai",
- "wasm-bindgen",
-]
 
 [[package]]
 name = "num-bigint"

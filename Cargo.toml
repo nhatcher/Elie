@@ -1,15 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["lie", "lie-builtins", "lie-rhai", "lie-wasm"]
+members = ["elie", "elie-builtins", "elie-rhai", "elie-wasm"]
 
 [workspace.package]
 edition = "2024"
 version = "0.1.0"
 
 [workspace.dependencies]
-lie = { path = "lie" }
-lie-builtins = { path = "lie-builtins" }
-lie-rhai = { path = "lie-rhai" }
+elie = { path = "elie" }
+elie-builtins = { path = "elie-builtins" }
+elie-rhai = { path = "elie-rhai" }
 num-bigint = "0.5.1"
 num-integer = "0.1.47"
 num-traits = "0.2.19"

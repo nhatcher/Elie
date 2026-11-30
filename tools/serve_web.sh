@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../web/dist"
 port=${1:-8000}
 bind=${2:-0.0.0.0}
 
-echo "LiE Workbench"
+echo "LiE Notebooks"
 echo "  on this machine:   http://localhost:$port/"
 if [ "$bind" = "0.0.0.0" ]; then
   # IPv4 addresses of this machine, excluding loopback.

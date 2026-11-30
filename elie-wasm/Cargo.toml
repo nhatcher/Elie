@@ -1,0 +1,21 @@
+[package]
+name = "elie-wasm"
+description = "LiE in the browser: WebAssembly bindings of the Rhai front end"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+elie.workspace = true
+elie-builtins.workspace = true
+elie-rhai.workspace = true
+wasm-bindgen = "0.2"
+
+# Rhai needs its wasm-bindgen support (for time) only in the browser build.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+elie-rhai = { workspace = true, features = ["wasm"] }
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

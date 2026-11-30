@@ -6,10 +6,10 @@
 # Requires wasm-pack (cargo install wasm-pack).
 set -eu
 cd "$(dirname "$0")/.."
-wasm-pack build lie-wasm --target web --release --out-dir ../web/pkg --no-typescript
+wasm-pack build elie-wasm --target web --release --out-dir ../web/pkg --no-typescript
 rm -rf web/dist
 mkdir -p web/dist/pkg
-cp web/pkg/lie_wasm.js web/pkg/lie_wasm_bg.wasm web/dist/pkg/
+cp web/pkg/elie_wasm.js web/pkg/elie_wasm_bg.wasm web/dist/pkg/
 cp web/worker.js web/dist/
 {
   printf '%s\n' '<!doctype html>' '<html lang="en">' '<head>' \
