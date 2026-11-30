@@ -1,4 +1,4 @@
-//! Golden tests through Rhai: every case of `golden/*.golden` is
+//! Golden tests through Rhai: every case of `tests/*.golden` is
 //! rendered as Rhai source (operators as Rhai operators, values as Rhai
 //! literals, groups as group literals) and evaluated by [`LieEngine`]. The
 //! result must equal what the C LiE printed (or be an error if LiE failed).
@@ -10,7 +10,7 @@ use lie_rhai::{rhai_name, to_value, LieEngine};
 use std::path::Path;
 
 fn golden_cases() -> Vec<(String, String, String)> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../golden");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())

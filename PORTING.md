@@ -119,7 +119,7 @@ in the basis of fundamental weights and whose coefficients are multiplicities.
 ├── lie-rhai/             LiE for Rhai: LieEngine (§8.2)
 ├── lie-wasm/             wasm-bindgen API for the browser
 ├── web/                  the LiE Workbench page (page.html, worker.js)
-├── golden/               golden test data from the C LiE (§4)
+├── tests/                golden test data from the C LiE (§4)
 ├── LANGUAGE.md           user guide for the Rhai flavour
 └── tools/                check.sh, gen_golden.sh, gen_maxsub.py,
                           build_web.sh, serve_web.sh
@@ -246,7 +246,7 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
 1. **The C LiE is the oracle.** Building the C sources (`make noreadline`)
    produces `Lie.exe`.
 2. **Golden tests.** `tools/gen_golden.sh` reads the case files
-   `golden/*.cases` and writes `*.golden`. It needs the C build: set
+   `tests/*.cases` and writes `*.golden`. It needs the C build: set
    `LIE_DIR` to the directory containing `Lie.exe` (see the top of this
    document).
    - Each line is a Rust-side call such as `tensor([1,0],[0,1],A2)`. When the

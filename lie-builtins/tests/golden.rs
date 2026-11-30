@@ -1,4 +1,4 @@
-//! Golden tests: every case of `golden/*.golden` (calls and what the C
+//! Golden tests: every case of `tests/*.golden` (calls and what the C
 //! LiE printed for them) is evaluated through the built-in registry. The
 //! value must equal LiE's, and must print exactly as LiE printed it. When
 //! LiE printed an error, the registry must return an error.
@@ -30,7 +30,7 @@ pub fn read_golden(path: &Path) -> Vec<Case> {
 }
 
 pub fn golden_files() -> Vec<PathBuf> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../golden");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests");
     let mut files: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())
