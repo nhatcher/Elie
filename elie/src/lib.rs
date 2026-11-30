@@ -33,6 +33,7 @@ pub use error::{LieError, Result};
 
 /// Machine integer used for weights, roots and matrix entries (LiE's `entry`).
 pub type Entry = i64;
+pub mod chevalley;
 pub mod coxeter;
 pub mod entry;
 pub mod group;
