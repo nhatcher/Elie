@@ -1,8 +1,17 @@
 # Porting LiE to Rust
 
-This document explains how the LiE C sources are organised, how the Rust port
-(`rust/`) is structured, the design decisions taken, and the order in which the
-port proceeded.
+This document explains how the LiE C sources were organised, how the Rust port
+is structured, the design decisions taken, and the order in which the port
+proceeded.
+
+The C sources are no longer in the tree: the repository now contains only the
+Rust port. They are kept in the git history, at the tag **`c-original`**. File
+names such as `box/tensor.c` below refer to that tag. To build the C LiE (the
+oracle of the golden tests):
+
+```sh
+git worktree add ../lie-c c-original && (cd ../lie-c && make noreadline)
+```
 
 The port has two parts:
 - the **library** (crate `lie`), which runs natively and in the browser via
@@ -13,7 +22,7 @@ The port has two parts:
 
 The built-ins sit in a language-neutral layer, so that LiE's own language can
 be added later as a second front end (§8.3). User documentation of the Rhai
-flavour is in `rust/LANGUAGE.md`.
+flavour is in `LANGUAGE.md`.
 
 ---
 
@@ -86,7 +95,7 @@ in the basis of fundamental weights and whose coefficients are multiplicities.
 ## 2. Workspace layout
 
 ```
-rust/                     Cargo workspace
+./                        Cargo workspace (repository root)
 ├── lie/                  the library (no front-end code, no wasm-specific code)
 │   └── src/
 │       ├── integer.rs    Integer: small-int fast path + num-bigint (bigint.c)
@@ -236,8 +245,10 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
 
 1. **The C LiE is the oracle.** Building the C sources (`make noreadline`)
    produces `Lie.exe`.
-2. **Golden tests.** `rust/tools/gen_golden.sh` reads the case files
-   `rust/golden/*.cases` and writes `*.golden`.
+2. **Golden tests.** `tools/gen_golden.sh` reads the case files
+   `golden/*.cases` and writes `*.golden`. It needs the C build: set
+   `LIE_DIR` to the directory containing `Lie.exe` (see the top of this
+   document).
    - Each line is a Rust-side call such as `tensor([1,0],[0,1],A2)`. When the
      LiE expression differs (operators, other names), write
      `rust_call ;; lie_expression`, e.g. `mmul(a,b) ;; a*b`.
@@ -266,11 +277,11 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    - Robinson–Schensted round trips;
    - `WeylLoop` enumerates exactly the stored orbit, for every simple type up
      to E8.
-5. **`rust/tools/check.sh`** runs the unit and golden tests, `clippy -D
+5. **`tools/check.sh`** runs the unit and golden tests, `clippy -D
    warnings`, and `cargo build --target wasm32-unknown-unknown`, so no
    native-only dependency creeps in.
 
-6. **Browser test.** `rust/web/tests/e2e.mjs` drives the built page in
+6. **Browser test.** `web/tests/e2e.mjs` drives the built page in
    headless Chrome (Puppeteer). It runs 19 checks: evaluation, persistent
    variables, the default group, errors, drawn Dynkin diagrams, history,
    examples, function search, LiE text, the Help links, Stop and restart, and
@@ -281,8 +292,8 @@ and through Rhai), the front-end tests and the browser checks all pass. They
 cover every mathematical built-in of LiE.
 
 Other tools:
-- `rust/tools/gen_maxsub.py` regenerates `lie/src/subgroups/maxsub_data.rs` from
-  LiE's `INFO.a` (see §7).
+- `tools/gen_maxsub.py LIE_DIR` regenerates `lie/src/subgroups/maxsub_data.rs`
+  from LiE's `INFO.a` in a C build (see §7).
 - `cargo run --release --example bench` times a few heavy computations. The
   Rust code is as fast as or faster than the C LiE: Freudenthal for F4
   `[6,6,6,6]` takes 0.26 s against 0.74 s; an E8 tensor product takes 0.15 s
@@ -521,7 +532,6 @@ they can be run directly through such an interpreter.
 Build and run locally:
 
 ```sh
-cd rust
 tools/build_web.sh        # wasm-pack build + assemble web/dist
 tools/serve_web.sh        # http://localhost:8000/
 ```
