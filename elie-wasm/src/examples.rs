@@ -90,14 +90,19 @@ KL_poly([], y)",
     Example {
         title: "All irreducibles up to a dimension",
         category: "Representations",
-        description: "Every irreducible of a group by size, with its Dynkin labels.",
+        description: "Every irreducible of a group by size, with its Dynkin labels; SO(n) or spinor for types B and D.",
         code: "// Every irreducible representation of g up to dimension D, smallest
 // first. An irreducible is given by its highest weight in Dynkin labels
 // [a1, ..., ar], one non-negative integer per node of the Dynkin diagram
 // (drawn below with its numbering). Try G2, where two different
 // irreducibles have dimension 77, or D4, A3, F4, ...
+//
+// For Spin(n) (types B and D) the notes say which irreducibles are also
+// representations of SO(n); only_SO = true hides the spinors. D4 shows
+// triality: three 8s, of which only the vector [1,0,0,0] is one of SO(8).
 let g = E6;
 let D = 3000;
+let only_SO = false;
 
 // The dimension grows with every label, so search outward from the
 // trivial representation and stop past D.
@@ -122,8 +127,25 @@ fn irreps_up_to(g, D) {
 
 fn pad(s, n) { let t = `${s}`; while t.len() < n { t += \" \"; } t }
 
+// For Spin(n) = B_r (n = 2r+1) or D_r (n = 2r): the irreducible is a
+// representation of SO(n) when the central element -1 acts trivially,
+// i.e. the spinor labels have an even sum. () for other groups.
+fn so_note(w, g) {
+    let t = `${g}`;
+    if n_comp(g) != 1 || (t[0] != 'B' && t[0] != 'D') { return (); }
+    let r = w.len();
+    if t[0] == 'B' {
+        return if w[r - 1] % 2 == 0 { `SO(${2 * r + 1})` } else { `spinor (Spin(${2 * r + 1}) only)` };
+    }
+    if (w[r - 2] + w[r - 1]) % 2 == 0 { `SO(${2 * r})` } else { `spinor (Spin(${2 * r}) only)` }
+}
+
 let adj = expon(adjoint(g), 0);
-let list = irreps_up_to(g, D);
+let list = [];
+for x in irreps_up_to(g, D) {
+    let so = so_note(x[1], g);
+    if !only_SO || so == () || !so.starts_with(\"spinor\") { list.push(x); }
+}
 print(`${list.len()} irreducible representations of ${g} of dimension at most ${D}:`);
 print(\"\");
 print(`${pad(\"dim\", 8)}${pad(\"Dynkin labels\", 20)}notes`);
@@ -134,6 +156,8 @@ for x in list {
     if w == adj { notes.push(\"adjoint\"); }
     let dual = contragr(w, g);
     if x[0] > 1 { notes.push(if dual == w { \"self-dual\" } else { `dual of ${dual}` }); }
+    let so = so_note(w, g);
+    if so != () { notes.push(so); }
     let text = \"\";
     for n in notes { text += if text == \"\" { n } else { `, ${n}` }; }
     print(`${pad(x[0], 8)}${pad(w, 20)}${text}`);
