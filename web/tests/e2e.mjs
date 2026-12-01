@@ -78,6 +78,58 @@ await page.click('#tab-help');
 const links = await page.$$eval('#panel-help a', (a) => a.map((x) => x.href).join(' '));
 check('help links', links.includes('maavl/LiE') && links.includes('rhai.rs'), links);
 await page.click('#tab-functions');
+// Representation matrices: the card, switching generators, views, export.
+await browser.defaultBrowserContext().overridePermissions(new URL(url).origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
+const rep = '.cell:last-child .rep';
+// Click through the DOM: the sticky prompt may cover the card on screen.
+const domClick = (sel) => page.evaluate((s) => document.querySelector(s).dispatchEvent(new MouseEvent('click', { bubbles: true })), sel);
+const repReady = () => page.waitForFunction(() => !document.querySelector('.rep-body .pending'), { timeout: 30000 });
+const repInfo = () => page.evaluate((sel) => {
+  const c = document.querySelector(sel);
+  return {
+    ok: !!c.querySelector('.rep-badge.ok'),
+    chips: c.querySelectorAll('.chip').length,
+    cells: c.querySelectorAll('.rep-matrix td').length,
+    nonzero: [...c.querySelectorAll('.rep-matrix td.nz')].map((td) => [+td.dataset.r, +td.dataset.c]),
+    gen: c.querySelector('.chip[aria-selected="true"]')?.dataset.gen,
+  };
+}, rep);
+o = await run('rep_matrices([1,1], A2)');
+await repReady();
+let info = await repInfo();
+check('representation card', info.ok && info.chips === 6 && info.cells === 64 && info.gen === 'e1' && o.includes('dimension 8'), JSON.stringify(info));
+await domClick(rep + ' .rep-dynkin circle[data-node="2"]');
+await repReady();
+await domClick(rep + ' .rep-dynkin circle[data-node="2"]');
+await repReady();
+info = await repInfo();
+check('Dynkin node cycles e, f, h', info.gen === 'f2', info.gen);
+await domClick(rep + ' .chip[data-gen="h1"]');
+await repReady();
+info = await repInfo();
+check('h1 is diagonal', info.nonzero.length === 6 && info.nonzero.every(([r, c]) => r === c), JSON.stringify(info.nonzero));
+await domClick(rep + ' .chip[data-gen="e1"]');
+await repReady();
+const views = {};
+for (const v of ['action', 'pattern', 'basis']) {
+  await page.select(rep + ' .rep-view select', v);
+  await repReady();
+  views[v] = await page.evaluate((sel) => {
+    const c = document.querySelector(sel);
+    return { lines: c.querySelectorAll('.rep-action > div').length, canvas: !!c.querySelector('canvas.rep-pattern'), rows: c.querySelectorAll('.rep-basis tr').length };
+  }, rep);
+}
+check('views', views.action.lines >= 4 && views.pattern.canvas && views.basis.rows === 9, JSON.stringify(views));
+await domClick(rep + ' .rep-foot .icon-btn');
+await page.waitForFunction((sel) => document.querySelector(sel + ' .rep-foot .icon-btn').textContent === 'copied', { timeout: 10000 }, rep);
+const exported = await page.evaluate(() => navigator.clipboard.readText());
+let parsed = null;
+try { parsed = JSON.parse(exported); } catch (e) { /* reported below */ }
+check('export as JSON', parsed && parsed.dim === 8 && Object.keys(parsed.generators).length === 6 && parsed.weights.length === 8, exported.slice(0, 200));
+o = await run('let V = rep_matrices([1,0], G2); V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)');
+check('relations in a script', o.includes('true'), o);
+await page.screenshot({ path: out + '/representation.png' });
+
 // Stop a long computation
 await page.click('#code');
 await page.type('#code', 'tensor([2,2,2,2,2,2,2,2],[3,3,3,3,3,3,3,3],E8)');

@@ -282,10 +282,11 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    native-only dependency creeps in.
 
 6. **Browser test.** `web/tests/e2e.mjs` drives the built page in
-   headless Chrome (Puppeteer). It runs 19 checks: evaluation, persistent
+   headless Chrome (Puppeteer). It runs 25 checks: evaluation, persistent
    variables, the default group, errors, drawn Dynkin diagrams, history,
-   examples, function search, LiE text, the Help links, Stop and restart, and
-   no horizontal scrolling on phones.
+   examples, function search, LiE text, the Help links, the representation
+   card (generators, Dynkin node clicks, views, JSON export, relations in a
+   script), Stop and restart, and no horizontal scrolling on phones.
 
 Current state: the library unit tests, 594 golden cases (through the registry
 and through Rhai), the front-end tests and the browser checks all pass. They
@@ -313,6 +314,7 @@ Each phase is one commit; every commit builds and passes its tests.
 | 3 | Characters, decomposition, tensor products, plethysm, branching, symmetric groups | done |
 | 4 | Bruhat order, R/KL polynomials, root subsystems, centralisers, maximal subgroups | done |
 | 5 | Front ends: workspace, `elie-builtins`, `elie-rhai`, `elie-wasm`, LiE Notebooks page, documentation | done |
+| 6 | Matrices of representations (not in LiE, §9): exact linear algebra, Chevalley bases, highest-weight modules, `rep` values, the representation card | done |
 | later | LiE's own language as a second front end (§8.3) | planned |
 
 ---
@@ -536,4 +538,98 @@ tools/build_web.sh        # wasm-pack build + assemble web/dist
 tools/serve_web.sh        # http://localhost:8000/
 ```
 
-The WebAssembly module is 3.5 MB (about 1 MB compressed).
+The WebAssembly module is 3.7 MB (about 1 MB compressed).
+
+---
+
+## 9. Matrices of representations (beyond LiE)
+
+LiE never builds representation matrices. Elie does:
+`Representation::new(g, λ)` (in `elie/src/representation.rs`) returns the
+irreducible module `V(λ)` of a reductive group as integer matrices of the
+Chevalley generators `e_i`, `f_i`, `h_i`.
+
+### 9.1 Algorithm
+
+1. **Weights.** `dom_char` (Freudenthal) and `W_orbit` give every weight
+   and its multiplicity. Weights are ordered by depth below `λ` (found by
+   subtracting simple roots from `λ`); within a depth by decreasing weight.
+2. **One weight space at a time.** For `μ ≠ λ`, a vector `w ∈ V_μ` is zero
+   exactly when every `e_j w` is (an irreducible module has no other
+   highest weight vector). So `w` is represented by its images `e_j w`,
+   which lie in weight spaces already built, and these are computed for the
+   spanning vectors `f_i^(k) b` (`b` in the basis of `V_{μ+kα_i}`) using
+   `e_j f_i^(k) = f_i^(k) e_j` for `j ≠ i` and
+   `e_i f_i^(k) = f_i^(k) e_i + f_i^(k-1) (h_i - k + 1)`.
+3. **Integral basis.** The spanning vectors generate Kostant's lattice
+   `V_ℤ = U_ℤ⁻ v_λ` in `V_μ`. Independent ones are chosen (searching modulo
+   the prime 2³¹−1 first, over ℚ as a fallback; vectors with larger `k`
+   first). If every spanning vector has integer coordinates in them, they
+   are the basis (each one then has a provenance `f_i^(k) v_j`); otherwise a
+   Hermite normal form basis of the lattice is used. All divided powers and
+   root vectors preserve `V_ℤ`, so every matrix is integral. In all the
+   cases tested, the first option always worked.
+4. **Matrices.** `e_j` on `V_μ` is read off the images; `f_i` into `V_μ`
+   from the coordinates of `f_i b` in the chosen basis.
+
+The rank found in every weight space must equal Freudenthal's
+multiplicity; a mismatch is an internal error, never a silent result.
+
+### 9.2 Chevalley basis and signs
+
+`elie/src/chevalley.rs`. For a non-simple positive root `α`, take the
+smallest `i` with `β = α − α_i` a root, and set `e_α = [e_i, e_β]/(p+1)`,
+`f_α = −[f_i, f_β]/(p+1)`, where `p` is the largest integer with
+`β − pα_i` a root. This is a Chevalley basis (`f_α = −ω(e_α)` for the
+Chevalley involution): `[e_α, f_α] = h_α` and `[x_α, x_β] = ±(p+1)x_{α+β}`.
+The signs are fixed by the choice of `i`.
+
+### 9.3 Checks
+
+Run on every construction and listed by `checks(V)`:
+- the dimension equals Weyl's formula; multiplicities equal Freudenthal's;
+- `[e_i, f_j] = δ_ij h_i`, `[h_i, e_j] = a_ji e_j`, `[h_i, f_j] = −a_ji f_j`;
+- the Serre relations `(ad e_i)^{1−a_ij} e_j = 0` and likewise for `f`;
+- every `h_i` has trace 0;
+- the Casimir operator `Σ h_k h^k + Σ_{α>0} n_α (e_α f_α + f_α e_α)`
+  acts as `(λ, λ+2ρ)`. It is computed as a full matrix up to dimension
+  5000, and on two fixed pseudo-random vectors beyond that.
+
+Matrices satisfying the Chevalley–Serre relations, with the weights and
+multiplicities of `V(λ)`, are `V(λ)` up to a change of basis. There is no
+external oracle here (GAP and Magma were not available), so these checks
+carry the correctness. The tests also check:
+- the Chevalley basis properties on all pairs of roots, including E8's
+  adjoint representation;
+- sl₂ against its explicit formulas, and sl₃ against elementary matrices;
+- small modules of every simple type, semisimple and reductive groups,
+  E6's 27 and E7's 56.
+
+### 9.4 Performance
+
+| Module | Native (release) | Browser |
+|---|---|---|
+| E8, 248 | 28 ms | 42 ms |
+| E8, 3875 | 0.23 s | 0.27 s |
+| E8, 27000 | 2.5 s | |
+| E8, 30380 | 3.3 s | 6.3 s |
+| G2 `[3,3]`, 4096 | 2.0 s | 5.7 s |
+| A4 `[2,1,1,2]`, 6125 | 0.56 s | |
+
+Rank-2 groups with large weights are the slowest per dimension: their
+weight spaces are reached by long chains of divided powers. In the
+browser, `rep_matrices` accepts dimensions up to 50 000. Results reach the
+page without their matrices: the worker keeps the last 12 representations
+and sends one generator at a time (sparse) when the card asks for it.
+
+### 9.5 Front ends
+
+The `rep` type (`Value::Rep`, Rhai type `Rep`) comes with these functions:
+`rep_matrices`, `e`, `f`, `h`, `root_matrix`, `entries`, `weights`,
+`basis`, `checks`, `dim`, `highest_weight`, `show_matrices`, `==` and `!=`.
+They are documented in `LANGUAGE.md`. Generators are numbered 1…rank, like
+the Dynkin nodes. Dense matrices are returned up to dimension 2000; beyond
+that, use `entries`. The web page shows a representation as a card with:
+- generator chips and a clickable Dynkin diagram;
+- Matrix, Action, Pattern and Basis views;
+- export as JSON, Python, Mathematica or LiE text.

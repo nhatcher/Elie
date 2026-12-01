@@ -87,6 +87,36 @@ for lambda in parts {
 }",
     },
     Example {
+        title: "Matrices of a representation",
+        description: "Spin 1 of so(3) = sl(2), as integer matrices.",
+        code: "// The 3-dimensional representation of A1 (highest weight [2]).
+// Click the generators or the Dynkin node; try the other views.
+let V = rep_matrices([2], A1);
+print(V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1));   // [e,f] = h
+V",
+    },
+    Example {
+        title: "A weight of multiplicity two",
+        description: "The adjoint representation of A2.",
+        code: "// Weight [0,0] has two basis vectors; see the Basis view.
+rep_matrices([1,1], A2)",
+    },
+    Example {
+        title: "G2 in seven dimensions",
+        description: "The smallest representation of G2, and a root vector.",
+        code: "let V = rep_matrices([1,0], G2);
+// e for the highest root 3α1+2α2, built as commutators of the e_i
+print(root_matrix(V, [3,2]));
+V",
+    },
+    Example {
+        title: "E8 matrices",
+        description: "The adjoint representation of E8: 248×248 integer matrices.",
+        code: "let V = rep_matrices([0,0,0,0,0,0,0,1], E8);
+print(checks(V));
+V",
+    },
+    Example {
         title: "Your own functions",
         description: "Rhai functions using LiE built-ins.",
         code: "// Dimensions of the fundamental representations of a group

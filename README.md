@@ -7,6 +7,12 @@ written by Marc van Leeuwen, Arjeh Cohen and Bert Lisser. It uses
 **LiE Notebooks**, runs entirely in the browser through WebAssembly:
 **<https://nhatcher.github.io/Elie/>**.
 
+Beyond LiE, Elie builds the **explicit integer matrices** of any
+irreducible representation, for example `rep_matrices([1,0,0,0,0,0,0,0], E8)`,
+the 3875-dimensional representation of E8, in a fraction of a second. See
+[`LANGUAGE.md`](LANGUAGE.md#matrices-of-representations) and
+[`PORTING.md`](PORTING.md) §9.
+
 ## The name
 
 **Elie** is named after **Élie Cartan**, whose classification of the simple

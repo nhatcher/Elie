@@ -95,6 +95,47 @@ reflections, 1 to r: `W_action([1,0], [1,2], A2)`.
 `"G2F4,C2,A1A2,..."`. Use `max_sub(E8, i)` to get the i-th subgroup as a
 group.
 
+## Matrices of representations
+
+LiE works with weights and characters; Elie can also build the actual
+matrices of an irreducible representation (this is not in LiE).
+
+```rust
+let V = rep_matrices([1,1], A2);      // the adjoint representation of sl(3)
+dim(V)                                 // 8
+V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)    // true: [e1, f1] = h1
+root_matrix(V, [1,1])                  // e for the root α1+α2
+weights(V)                             // the weight of each basis vector
+basis(V)                               // how each basis vector is obtained
+checks(V)                              // the relations that were verified
+```
+
+| Function | Result |
+|---|---|
+| `rep_matrices(λ, g)` | the irreducible representation with highest weight `λ` (a `Rep`); dimension up to 50 000 |
+| `e(V,i)`, `f(V,i)`, `h(V,i)` | the Chevalley generators as integer matrices; `i` = 1…rank, numbered like the nodes of the Dynkin diagram |
+| `root_matrix(V, α)` | the root vector of a root `α` (root coordinates); negative roots give `f`'s |
+| `entries(V, "e1")`, `entries(V, α)` | the same as rows `[row, column, value]` of non-zero entries (0-based); for large representations, whose matrices are not returned whole beyond dimension 2000 |
+| `weights(V)`, `basis(V)`, `checks(V)`, `dim(V)`, `highest_weight(V)` | information about the basis and the construction |
+| `show_matrices(V)` | all generators printed as LiE matrices |
+
+- **Basis.** Basis vectors are weight vectors, ordered by depth below the
+  highest weight. They span Kostant's integral form, so **every matrix has
+  integer entries**. Each one is, when possible, a divided power
+  `f_i^(k) = f_i^k/k!` applied to an earlier one (`basis(V)` shows which).
+- **Matrices act on column vectors.** Column `c` of `e(V,i)` is `e_i v_c`.
+- **Root vectors** form a Chevalley basis: `[e_α, f_α] = h_α` and
+  `[x_α, x_β] = ±(p+1) x_{α+β}`. Signs follow fixed choices, described in
+  `PORTING.md` §9.
+- **Checks.** Every construction verifies the defining relations,
+  the Serre relations, the traces, the dimension and the Casimir
+  eigenvalue; `checks(V)` lists them.
+
+In the web page a representation is shown as a card. You can pick a
+generator with its chip or by clicking a node of the Dynkin diagram, and
+switch between the Matrix, Action, Pattern and Basis views. All the matrices
+can be exported as JSON, Python/NumPy, Mathematica or LiE text.
+
 ## From LiE programs to Rhai
 
 | LiE | Rhai |
