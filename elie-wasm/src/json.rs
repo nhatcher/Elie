@@ -8,6 +8,8 @@ pub enum Json {
     Null,
     Bool(bool),
     Num(i64),
+    /// A finite decimal number, written with at most 6 decimals.
+    Float(f64),
     Str(String),
     Arr(Vec<Json>),
     Obj(Vec<(&'static str, Json)>),
@@ -49,6 +51,11 @@ impl fmt::Display for Json {
             Json::Null => f.write_str("null"),
             Json::Bool(b) => write!(f, "{b}"),
             Json::Num(n) => write!(f, "{n}"),
+            Json::Float(x) => {
+                let s = format!("{x:.6}");
+                let s = s.trim_end_matches('0').trim_end_matches('.');
+                f.write_str(if s == "-0" || s.is_empty() { "0" } else { s })
+            }
             Json::Str(s) => write_str(f, s),
             Json::Arr(a) => {
                 f.write_str("[")?;

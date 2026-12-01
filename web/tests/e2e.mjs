@@ -162,6 +162,31 @@ o = await run('n_cols(clebsch_gordan(rep_matrices([1,0], A2), rep_matrices([0,1]
 check('Clebsch-Gordan embedding (SU(3))', o.includes('8'), o);
 await page.screenshot({ path: out + '/representation.png' });
 
+// Plots: drawn as SVG, with labels, a legend and a hover tooltip.
+o = await run('let p = plot("test plot"); p.points([[0,0],[2,1]], #{ labels: ["a", "b"], name: "dots" }); p.segments([[0,0,2,1]], #{ color: 2 }); p.arrow(0,0,0,1); p');
+const plotInfo = await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.cell')].pop();
+  return {
+    svg: !!c.querySelector('svg.plot-svg'),
+    title: c.querySelector('.plot-title')?.textContent,
+    labels: [...c.querySelectorAll('.plot-label')].map((t) => t.textContent).join(','),
+    legend: c.querySelector('.plot-legend')?.textContent,
+  };
+});
+check('plot drawn', plotInfo.svg && plotInfo.title === 'test plot' && plotInfo.labels === 'a,b' && plotInfo.legend === 'dots' && o.includes('plot'), JSON.stringify(plotInfo));
+const dotAt = await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.cell')].pop();
+  const s = c.querySelector('.plot-svg');
+  s.scrollIntoView({ block: 'center' });
+  const m = s.querySelector('path.plot-dot').getAttribute('d').match(/M([\d.]+) ([\d.]+)/);
+  const r = s.getBoundingClientRect(), k = r.width / s.viewBox.baseVal.width;
+  return { x: r.left + m[1] * k, y: r.top + m[2] * k };
+});
+await page.mouse.move(dotAt.x, dotAt.y);
+const tipText = await page.evaluate(() => { const t = [...document.querySelectorAll('.cell')].pop().querySelector('.plot-tip'); return t.hidden ? '' : t.textContent; });
+check('plot hover', tipText.startsWith('a') && tipText.includes('(0, 0)'), tipText);
+await page.mouse.move(0, 0);
+
 // Stop a long computation
 await page.click('#code');
 await page.type('#code', 'tensor([2,2,2,2,2,2,2,2],[3,3,3,3,3,3,3,3],E8)');

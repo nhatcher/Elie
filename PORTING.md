@@ -282,9 +282,10 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    native-only dependency creeps in.
 
 6. **Browser test.** `web/tests/e2e.mjs` drives the built page in
-   headless Chrome (Puppeteer). It runs 33 checks: evaluation, In/Out labels, Clebsch–Gordan, persistent
+   headless Chrome (Puppeteer). It runs 35 checks: evaluation, In/Out labels, Clebsch–Gordan, persistent
    variables, the default group, errors, drawn Dynkin diagrams, history,
-   examples (opening a card, editing, running), function search, LiE text, the Help links, the representation
+   examples (opening a card, editing, running), plots (drawing, labels,
+   legend, hover), function search, LiE text, the Help links, the representation
    card (generators, Dynkin node clicks, views, JSON export, relations in a
    script), hiding the reference panel, the GitHub link, Stop and restart, and
    no horizontal scrolling on phones.
@@ -525,6 +526,15 @@ they can be run directly through such an interpreter.
   Text that is exactly `diagram(g)` of some group is returned as a
   `diagram` value with the group's components, so the page draws it.
   It also exposes the function documentation and the examples.
+- Plots (`elie-rhai/src/plot.rs`) are a Rhai type built by scripts:
+  points, segments, arrows, circles and text, in mathematical coordinates.
+  They are not LiE values: floats exist only in Rhai. `elie-wasm` sends
+  them as JSON with flat coordinate arrays, and the page draws them as SVG.
+  All the points, or all the segments, of one call become a single path,
+  so E8's thousands of edges stay fast. The page adds hover, zoom, pan, a
+  legend and SVG download. Colours come from the validated categorical
+  palette of the data-visualisation guidelines, with separate steps for
+  light and dark themes.
 - `web/worker.js` runs the engine in a Web Worker. The page stays responsive,
   and *Stop* terminates the worker and starts a fresh session.
 - `web/page.html` is the page: a REPL console (compact transcript with the

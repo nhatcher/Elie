@@ -248,6 +248,61 @@ print(E * P == P * e(rep_matrices([1,1], A2), 1));
 P",
     },
     Example {
+        title: "The roots of G2",
+        category: "Plots",
+        description: "A root system drawn from LiE's inner products.",
+        code: "// Place the simple roots in the plane using inprod (short roots have
+// square length 2), then draw every root as an arrow from the origin.
+let g = G2;
+let a = inprod([1,0], [1,0], g).to_float();
+let b = inprod([1,0], [0,1], g).to_float();
+let c = inprod([0,1], [0,1], g).to_float();
+let e1 = [sqrt(a), 0.0];
+let e2 = [b / sqrt(a), sqrt(c - b * b / a)];
+fn place(r, e1, e2) { [r[0] * e1[0] + r[1] * e2[0], r[0] * e1[1] + r[1] * e2[1]] }
+let short = [];
+let long = [];
+for r in pos_roots(g) {
+    for s in [1, -1] {
+        let v = place([s * r[0], s * r[1]], e1, e2);
+        let arrow = [0, 0, v[0], v[1]];
+        if norm([s * r[0], s * r[1]], g) == 2 { short.push(arrow) } else { long.push(arrow) }
+    }
+}
+let p = plot(\"The 12 roots of G2\");
+p.arrows(short, #{ color: 1, width: 2, name: \"short roots\" });
+p.arrows(long, #{ color: 2, width: 2, name: \"long roots\" });
+let s1 = place([1,0], e1, e2);
+let s2 = place([0,1], e1, e2);
+p.points([[s1[0], s1[1]], [s2[0], s2[1]]], #{ size: 0, labels: [\"α1\", \"α2\"] });
+p",
+    },
+    Example {
+        title: "Weight diagram of SU(3)",
+        category: "Plots",
+        description: "The 15 of SU(3): weights with their multiplicities.",
+        code: "// Weights [a,b] are a·ω1 + b·ω2; a weight of multiplicity m gets m - 1 rings.
+let lambda = [2,1];
+let w1 = [0.5, sqrt(3.0) / 6];
+let w2 = [0.0, sqrt(3.0) / 3];
+let ch = dom_char(lambda, A2);
+let pts = [];
+let hovers = [];
+let p = plot(`Weights of V${lambda} of SU(3), dimension ${dim(lambda, A2)}`);
+for d in dom_weights(lambda, A2) {
+    let m = ch | d;
+    for w in W_orbit(d, A2) {
+        let x = w[0] * w1[0] + w[1] * w2[0];
+        let y = w[0] * w1[1] + w[1] * w2[1];
+        pts.push([x, y]);
+        hovers.push(`weight ${w}, multiplicity ${m}`);
+        for k in 1..m { p.circle(x, y, 0.09 * k, #{ color: 2 }); }
+    }
+}
+p.points(pts, #{ color: 1, hovers: hovers });
+p",
+    },
+    Example {
         title: "Your own functions",
         category: "Programming",
         description: "Rhai functions using LiE built-ins.",

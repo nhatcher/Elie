@@ -171,6 +171,41 @@ E * P == P * e(rep_matrices([1,1], A2), 1)    // true
   form, in the order of the basis `v_a ⊗ w_b`.
 - Every embedding is checked to commute with all generators.
 
+## Plots
+
+A script can draw a picture: build a `Plot` and make it the last value.
+
+```rust
+let p = plot("Two points and an arrow");
+p.points([[0,0], [2,1]], #{ color: 1, labels: ["a", "b"] });
+p.arrow(0, 0, 2, 1, #{ color: 2, width: 2 });
+p
+```
+
+| Method | Draws |
+|---|---|
+| `plot()`, `plot(title)` | a new, empty plot |
+| `p.points(list)`, `p.point(x, y)` | points from `[x, y]` pairs; options `labels: [..]` / `label` (drawn) and `hovers: [..]` / `hover` (tooltips) |
+| `p.segments(list)`, `p.segment(x1, y1, x2, y2)` | segments from `[x1, y1, x2, y2]`; thousands are fine |
+| `p.arrows(list)`, `p.arrow(x1, y1, x2, y2)` | arrows |
+| `p.circle(x, y, r)` | a circle (radius in plot units); `fill: true` fills it |
+| `p.text(x, y, text)` | text centred at a point |
+| `p.title(text)`, `p.axes(true)` | title; axes through the origin |
+
+- **Options** are an optional last argument, a map:
+  - `color`: a slot `1`…`8` of the page's palette, or any CSS colour;
+  - `size`: point radius or text size, in pixels;
+  - `width`: line width;
+  - `dashed`, `opacity`, `fill`;
+  - `name`: an entry in the legend.
+- **Coordinates** are mathematical: y points up, and both axes use the same
+  unit, so angles and lengths are true. Integers and decimals both work;
+  `sqrt`, `sin`, `cos` and `to_float()` help with geometry.
+- **In the page:** hovering a point shows its label and coordinates; `+`, `−`
+  and Ctrl + wheel zoom; dragging pans; a double-click resets; the picture
+  can be downloaded as SVG.
+- A plot has at most 200 000 elements.
+
 ## From LiE programs to Rhai
 
 | LiE | Rhai |

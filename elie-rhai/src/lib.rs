@@ -27,6 +27,10 @@
 //! assert_eq!(r.display().unwrap(), "1X[0,0] +1X[1,1]");
 //! ```
 
+pub mod plot;
+
+pub use plot::Plot;
+
 use elie::{Group, Integer, Matrix, Poly};
 use elie_builtins::{print, Registry, Session, Type, Value};
 pub use rhai;
@@ -140,6 +144,9 @@ pub fn to_dynamic(v: Value) -> Dynamic {
 pub fn display(d: &Dynamic) -> String {
     if d.is_bool() {
         return d.to_string();
+    }
+    if let Some(p) = d.read_lock::<Plot>() {
+        return p.summary();
     }
     match to_value(d) {
         Ok(v) => print::format(&v),
@@ -410,6 +417,9 @@ pub fn function_docs() -> Vec<FunctionDoc> {
             doc: b.doc,
         });
     }
+    for &(name, signature, doc) in plot::DOCS {
+        docs.push(FunctionDoc { name: name.to_string(), category: "Plots", signature: signature.to_string(), doc });
+    }
     docs
 }
 
@@ -483,6 +493,7 @@ impl LieEngine {
         register_types(&mut engine);
         register_operators(&mut engine, &state);
         register_builtins(&mut engine, &state);
+        plot::register(&mut engine);
         engine.register_fn("help", || help(""));
         engine.register_fn("help", |name: &str| help(name));
         engine.on_var(|name, _index, ctx| {

@@ -11,7 +11,8 @@ use elie::representation::Representation;
 use elie_builtins::{named_generator, print, Value};
 use json::Json;
 use std::sync::Arc;
-use elie_rhai::{display, to_value, LieEngine};
+use elie_rhai::plot::{Color, Item, Style};
+use elie_rhai::{display, to_value, LieEngine, Plot};
 use wasm_bindgen::prelude::*;
 
 pub use examples::EXAMPLES;
@@ -73,6 +74,71 @@ fn rep_json(id: u32, r: &Representation) -> Json {
         ("spaces", Json::Arr(spaces)),
         ("provenance", Json::Arr(provenance)),
         ("checks", Json::Arr(checks)),
+    ])
+}
+
+fn style_json(s: &Style) -> Vec<(&'static str, Json)> {
+    let mut f = vec![(
+        "color",
+        match &s.color {
+            Color::Default => Json::Null,
+            Color::Slot(k) => Json::Num(*k as i64),
+            Color::Css(c) => Json::str(c),
+        },
+    )];
+    let opt = |x: Option<f64>| x.map_or(Json::Null, Json::Float);
+    f.push(("size", opt(s.size)));
+    f.push(("width", opt(s.width)));
+    f.push(("opacity", opt(s.opacity)));
+    f.push(("dashed", Json::Bool(s.dashed)));
+    f.push(("fill", Json::Bool(s.fill)));
+    f.push(("name", s.name.as_ref().map_or(Json::Null, Json::str)));
+    f
+}
+
+/// JSON description of a plot: items with flat coordinate arrays.
+fn plot_json(p: &Plot) -> Json {
+    let strings = |v: &[Option<String>]| -> Json {
+        if v.iter().all(Option::is_none) { Json::Null } else { Json::Arr(v.iter().map(|x| x.as_ref().map_or(Json::Null, Json::str)).collect()) }
+    };
+    let items = p
+        .items
+        .iter()
+        .map(|item| {
+            let mut f: Vec<(&'static str, Json)> = Vec::new();
+            match item {
+                Item::Points { xy, labels, hovers, style } => {
+                    f.push(("type", Json::str("points")));
+                    f.push(("xy", Json::Arr(xy.iter().flat_map(|&(x, y)| [Json::Float(x), Json::Float(y)]).collect())));
+                    f.push(("labels", strings(labels)));
+                    f.push(("hovers", strings(hovers)));
+                    f.extend(style_json(style));
+                }
+                Item::Segments { s, arrows, style } => {
+                    f.push(("type", Json::str("segments")));
+                    f.push(("s", Json::Arr(s.iter().flat_map(|q| q.map(Json::Float)).collect())));
+                    f.push(("arrows", Json::Bool(*arrows)));
+                    f.extend(style_json(style));
+                }
+                Item::Circle { x, y, r, style } => {
+                    f.push(("type", Json::str("circle")));
+                    f.extend([("x", Json::Float(*x)), ("y", Json::Float(*y)), ("r", Json::Float(*r))]);
+                    f.extend(style_json(style));
+                }
+                Item::Text { x, y, text, style } => {
+                    f.push(("type", Json::str("text")));
+                    f.extend([("x", Json::Float(*x)), ("y", Json::Float(*y)), ("text", Json::str(text))]);
+                    f.extend(style_json(style));
+                }
+            }
+            Json::obj(f)
+        })
+        .collect();
+    Json::obj([
+        ("kind", Json::str("plot")),
+        ("title", p.title.as_ref().map_or(Json::Null, Json::str)),
+        ("axes", Json::Bool(p.axes)),
+        ("items", Json::Arr(items)),
     ])
 }
 
@@ -184,6 +250,8 @@ impl Session {
                 fields.push(("ok", Json::Bool(true)));
                 let value = if d.is_unit() {
                     Json::Null
+                } else if let Some(p) = d.read_lock::<Plot>() {
+                    plot_json(&p)
                 } else if d.is_bool() {
                     Json::obj([("kind", Json::str("bool")), ("value", Json::Bool(d.as_bool().unwrap()))])
                 } else {
@@ -342,6 +410,16 @@ mod tests {
             s.eval("rep_matrices([1], A1)");
         }
         assert!(s.reps.iter().all(|(i, _)| *i != 1));
+    }
+
+    #[test]
+    fn plots() {
+        let mut s = Session::new();
+        let out = s.eval("let p = plot(\"t\"); p.points([[0,0],[1,0.5]], #{color: 2, labels: [\"a\", \"b\"]}); p.segment(0,0,1/3.0,1); p");
+        assert!(out.contains("\"kind\":\"plot\"") && out.contains("\"title\":\"t\""), "{out}");
+        assert!(out.contains("\"xy\":[0,0,1,0.5]") && out.contains("\"labels\":[\"a\",\"b\"]"), "{out}");
+        assert!(out.contains("\"s\":[0,0,0.333333,1]"), "{out}");
+        assert!(out.contains("\"text\":\"Plot \\\"t\\\": 2 points, 1 segment\""), "{out}");
     }
 
     #[test]

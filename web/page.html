@@ -22,6 +22,9 @@
   --danger: #b42318;
   --danger-soft: #fdecea;
   --code-bg: #f7f9fb;
+  --plot-1: #257de0; --plot-2: #f47230; --plot-3: #00b894; --plot-4: #f2a600;
+  --plot-5: #ee7fac; --plot-6: #008a17; --plot-7: #6a4ce2; --plot-8: #ec4647;
+  --plot-line: #8a96a3;
   --shadow: 0 1px 2px rgba(23, 33, 43, .06), 0 4px 16px rgba(23, 33, 43, .05);
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -33,6 +36,8 @@
     --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
     --line: #26323b; --hair: #1f2a31; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
     --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
+    --plot-1: #338ced; --plot-2: #e76624; --plot-3: #00a888; --plot-4: #d28e05;
+    --plot-5: #e24d8b; --plot-6: #0aac23; --plot-7: #9887ef; --plot-8: #eb6263; --plot-line: #6b7884;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
     color-scheme: dark;
   }
@@ -41,6 +46,8 @@
   --bg: #0e1418; --surface: #151d23; --surface-2: #1b252c; --ink: #e3eaef; --muted: #93a1ad;
   --line: #26323b; --hair: #1f2a31; --accent: #2cc4b2; --accent-ink: #062320; --accent-soft: #123a36; --weight: #e2a74f;
   --danger: #ff8a7a; --danger-soft: #3a1c1a; --code-bg: #111a1f;
+  --plot-1: #338ced; --plot-2: #e76624; --plot-3: #00a888; --plot-4: #d28e05;
+  --plot-5: #e24d8b; --plot-6: #0aac23; --plot-7: #9887ef; --plot-8: #eb6263; --plot-line: #6b7884;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   color-scheme: dark;
 }
@@ -232,6 +239,26 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .rep-foot { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 6px; }
 .rep-foot .icon-btn { border: 1px solid var(--line); line-height: 1.7; }
 
+/* Plots (plot() in scripts); colours: the validated categorical palette */
+.out-row > .value.plot { flex: 1 1 100%; }
+.plot { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.plot-title { font-family: var(--font-display); font-weight: 600; font-size: 14.5px; }
+.plot-frame { position: relative; width: 100%; max-width: 600px; }
+.plot-svg { display: block; width: 100%; height: auto; border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); touch-action: pinch-zoom; }
+.plot-svg.dragging { cursor: grabbing; }
+.plot-dot { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.plot-dot-ring { fill: none; stroke: var(--surface); stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.plot-stroke { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.plot-axis { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plot-label { font-family: var(--font-body); font-size: 12px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.plot-text { font-family: var(--font-body); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.plot-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--ink); color: var(--surface); font-family: var(--font-mono); font-size: 12px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; box-shadow: var(--shadow); }
+.plot-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink); }
+.plot-key { display: inline-flex; align-items: center; gap: 6px; }
+.plot-swatch { width: 10px; height: 10px; border-radius: 50%; }
+.plot-swatch.line { width: 16px; height: 3px; border-radius: 2px; }
+.plot-tools { display: flex; gap: 4px; }
+
 /* Prompt (docked at the bottom of the console) */
 .composer {
   position: sticky; bottom: var(--footer-h, 36px); z-index: 3;
@@ -390,6 +417,9 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
         <h3>Clebsch–Gordan coefficients</h3>
         <p><code>clebsch_gordan(V, W, [1,1])</code> embeds <code>V(ν)</code> into <code>V⊗W</code> as an integer matrix (rows: <code>v_a⊗w_b</code> at <code>a·dim W + b</code>; columns: the basis of <code>rep_matrices(ν)</code>). For SU(2) with the usual normalisation, <code>cg_su2(2j1,2m1, 2j2,2m2, 2J,2M)</code> and <code>cg_su2_table(2j1, 2j2)</code> take <em>twice</em> the spins. <code>kron</code> and <code>kernel</code> are available too.</p>
+
+        <h3>Plots</h3>
+        <p><code>let p = plot("title"); p.points([[0,0],[1,1]]); p.arrow(0,0,1,1); p</code> draws a picture. Methods: <code>points</code>, <code>point</code>, <code>segments</code>, <code>segment</code>, <code>arrows</code>, <code>arrow</code>, <code>circle</code>, <code>text</code>, <code>title</code>, <code>axes</code>; options such as <code>#{ color: 2, width: 2, name: "roots" }</code>. Hover for coordinates, <code>+</code>/<code>−</code> or Ctrl + wheel to zoom, drag to pan, double-click to reset. See the Plots examples.</p>
 
         <h3>Coming from LiE</h3>
         <p class="note">The functions are the same; the language around them is Rhai.</p>
@@ -648,6 +678,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       }
       case 'diagram': return renderDynkin(v.components, v.torus, { unit: 34, radius: 6.5, labels: true });
       case 'rep': return renderRep(v);
+      case 'plot': return renderPlot(v);
       case 'tex': return el('pre', 'v-tex', v.value);
       default: return el('pre', 'v-tex', v.value);
     }
@@ -661,6 +692,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       case 'grp': return 'group';
       case 'diagram': return 'diagram of ' + v.group;
       case 'rep': return 'representation';
+      case 'plot': return 'plot';
       case 'tex': return 'text';
       case 'bool': return 'boolean';
       default: return v.type || 'value';
@@ -1058,6 +1090,192 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     return card;
   }
 
+  // ---- plots (plot() in scripts) ----
+  // Drawn in pixel space (y up in the data, down on screen) with equal
+  // units on both axes. Many points or segments of one item are a single
+  // path, so thousands stay fast. Hover finds the nearest point; the
+  // buttons zoom and pan by changing the viewBox.
+  function plotColor(c, fallback) {
+    if (c == null) return fallback;
+    return typeof c === 'number' ? 'var(--plot-' + c + ')' : c;
+  }
+  function fmtNum(x) { return Math.abs(x) < 1e-9 ? '0' : String(+x.toFixed(4)); }
+
+  function renderPlot(v) {
+    const box = el('div', 'plot');
+    if (v.title) box.append(el('div', 'plot-title', v.title));
+    // Bounds of everything drawn.
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const grow = (x, y) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); };
+    for (const it of v.items) {
+      if (it.type === 'points') for (let k = 0; k < it.xy.length; k += 2) grow(it.xy[k], it.xy[k + 1]);
+      else if (it.type === 'segments') for (let k = 0; k < it.s.length; k += 2) grow(it.s[k], it.s[k + 1]);
+      else if (it.type === 'circle') { grow(it.x - it.r, it.y - it.r); grow(it.x + it.r, it.y + it.r); }
+      else if (it.type === 'text') grow(it.x, it.y);
+    }
+    if (!isFinite(minX)) { box.append(el('div', 'note', 'Empty plot.')); return box; }
+    if (v.axes) grow(0, 0);
+    let spanX = maxX - minX, spanY = maxY - minY;
+    if (spanX === 0 && spanY === 0) { spanX = spanY = 2; minX -= 1; minY -= 1; }
+    // Keep the shape between 1:2.5 and 1.4:1 by widening the narrow side.
+    if (spanY < spanX * 0.4) { const d = spanX * 0.4 - spanY; minY -= d / 2; spanY += d; }
+    if (spanX < spanY / 1.4) { const d = spanY / 1.4 - spanX; minX -= d / 2; spanX += d; }
+    const W = 600, k = (W - 48) / spanX, H = Math.round(spanY * k + 48);
+    const X = (x) => 24 + (x - minX) * k, Y = (y) => 24 + (maxY - y) * k;
+
+    const s = svg('svg', { class: 'plot-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': v.title || 'plot' });
+    const P = (n) => n.toFixed(1);
+    if (v.axes) {
+      const ax = [];
+      if (minY <= 0 && maxY >= 0) ax.push(`M${P(X(minX))} ${P(Y(0))}H${P(X(maxX))}`);
+      if (minX <= 0 && maxX >= 0) ax.push(`M${P(X(0))} ${P(Y(minY))}V${P(Y(maxY))}`);
+      s.append(svg('path', { class: 'plot-axis', d: ax.join('') }));
+    }
+    const targets = [];   // hover targets: [px, py, text]
+    const legend = [];
+    const labelLayer = [];
+    for (const it of v.items) {
+      const op = it.opacity != null ? { opacity: it.opacity } : {};
+      if (it.type === 'segments') {
+        const color = plotColor(it.color, 'var(--plot-line)');
+        const w = it.width != null ? it.width : 1.25;
+        let d = '';
+        for (let q = 0; q < it.s.length; q += 4) d += `M${P(X(it.s[q]))} ${P(Y(it.s[q + 1]))}L${P(X(it.s[q + 2]))} ${P(Y(it.s[q + 3]))}`;
+        const path = svg('path', { class: 'plot-stroke', d, stroke: color, 'stroke-width': w, ...op });
+        if (it.dashed) path.setAttribute('stroke-dasharray', '5 4');
+        s.append(path);
+        if (it.arrows) {
+          let h = '';
+          const L = 7 + 2 * w, B = 3 + w;
+          for (let q = 0; q < it.s.length; q += 4) {
+            const x1 = X(it.s[q]), y1 = Y(it.s[q + 1]), x2 = X(it.s[q + 2]), y2 = Y(it.s[q + 3]);
+            const len = Math.hypot(x2 - x1, y2 - y1);
+            if (len < 1e-6) continue;
+            const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+            h += `M${P(x2)} ${P(y2)}L${P(x2 - L * ux + B * uy)} ${P(y2 - L * uy - B * ux)}L${P(x2 - L * ux - B * uy)} ${P(y2 - L * uy + B * ux)}Z`;
+          }
+          s.append(svg('path', { d: h, fill: color, ...op }));
+        }
+        if (it.name) legend.push([it.name, color, 'line']);
+      } else if (it.type === 'points') {
+        const color = plotColor(it.color, 'var(--plot-1)');
+        const r = it.size != null ? it.size : 4;
+        let d = '';
+        for (let q = 0; q < it.xy.length; q += 2) {
+          const px = X(it.xy[q]), py = Y(it.xy[q + 1]);
+          d += `M${P(px)} ${P(py)}h0`;
+          const i = q / 2;
+          const label = it.labels && it.labels[i];
+          const hover = (it.hovers && it.hovers[i]) || label || '';
+          targets.push([px, py, (hover ? hover + '  ' : '') + '(' + fmtNum(it.xy[q]) + ', ' + fmtNum(it.xy[q + 1]) + ')']);
+          if (label) labelLayer.push(svg('text', { class: 'plot-label', x: P(px + r + 3), y: P(py - r - 2) }, label));
+        }
+        // Dots: zero-length subpaths with round caps; a surface ring separates overlaps.
+        s.append(svg('path', { class: 'plot-dot-ring', d, 'stroke-width': 2 * r + 3, ...op }));
+        s.append(svg('path', { class: 'plot-dot', d, stroke: color, 'stroke-width': 2 * r, ...op }));
+        if (it.name) legend.push([it.name, color, 'dot']);
+      } else if (it.type === 'circle') {
+        const color = plotColor(it.color, 'var(--plot-line)');
+        const c = svg('circle', { class: 'plot-stroke', cx: P(X(it.x)), cy: P(Y(it.y)), r: P(it.r * k), stroke: color, 'stroke-width': it.width != null ? it.width : 1.25, fill: it.fill ? color : 'none', ...op });
+        if (it.fill) c.setAttribute('fill-opacity', it.opacity != null ? it.opacity : 0.15);
+        if (it.dashed) c.setAttribute('stroke-dasharray', '5 4');
+        s.append(c);
+        if (it.name) legend.push([it.name, color, 'line']);
+      } else if (it.type === 'text') {
+        const t = svg('text', { class: 'plot-text', x: P(X(it.x)), y: P(Y(it.y)), 'font-size': it.size != null ? it.size : 13, fill: plotColor(it.color, 'var(--ink)'), ...op }, it.text);
+        labelLayer.push(t);
+      }
+    }
+    labelLayer.forEach((t) => s.append(t));
+
+    // Zoom and pan through the viewBox.
+    const view = { x: 0, y: 0, w: W, h: H };
+    const setView = () => s.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+    const zoom = (f, cx = view.x + view.w / 2, cy = view.y + view.h / 2) => {
+      const w = Math.min(W, Math.max(W / 40, view.w * f)), h = w * H / W;
+      view.x = cx - (cx - view.x) * w / view.w;
+      view.y = cy - (cy - view.y) * h / view.h;
+      view.w = w; view.h = h;
+      setView();
+    };
+    const reset = () => { view.x = 0; view.y = 0; view.w = W; view.h = H; setView(); };
+    const toSvg = (e) => { const pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(s.getScreenCTM().inverse()); };
+    s.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return; // plain wheel scrolls the page
+      e.preventDefault();
+      const p = toSvg(e);
+      zoom(e.deltaY > 0 ? 1.25 : 0.8, p.x, p.y);
+    }, { passive: false });
+    let drag = null;
+    s.addEventListener('pointerdown', (e) => { if (view.w < W) { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; s.setPointerCapture(e.pointerId); s.classList.add('dragging'); } });
+    s.addEventListener('pointerup', () => { drag = null; s.classList.remove('dragging'); });
+    s.addEventListener('dblclick', reset);
+
+    // Hover: the nearest point within 12 screen pixels.
+    const tip = el('div', 'plot-tip');
+    tip.hidden = true;
+    s.addEventListener('pointermove', (e) => {
+      if (drag) {
+        const scale = view.w / s.getBoundingClientRect().width;
+        view.x = drag.vx - (e.clientX - drag.x) * scale;
+        view.y = drag.vy - (e.clientY - drag.y) * scale;
+        setView();
+        return;
+      }
+      if (!targets.length) return;
+      const p = toSvg(e), limit = 12 * view.w / s.getBoundingClientRect().width;
+      let best = null, bd = limit * limit;
+      for (const t of targets) {
+        const d = (t[0] - p.x) ** 2 + (t[1] - p.y) ** 2;
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (!best) { tip.hidden = true; return; }
+      const r = box.getBoundingClientRect();
+      tip.textContent = best[2];
+      tip.hidden = false;
+      tip.style.left = (e.clientX - r.left + 12) + 'px';
+      tip.style.top = (e.clientY - r.top + 12) + 'px';
+    });
+    s.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+    const frame = el('div', 'plot-frame');
+    frame.append(s, tip);
+    box.append(frame);
+    if (legend.length) {
+      const lg = el('div', 'plot-legend');
+      for (const [name, color, kind] of legend) {
+        const item = el('span', 'plot-key');
+        const sw = el('span', 'plot-swatch ' + kind);
+        sw.style.background = color;
+        item.append(sw, name);
+        lg.append(item);
+      }
+      box.append(lg);
+    }
+    const tools = el('div', 'plot-tools');
+    const tool = (label, title, fn) => { const b = el('button', 'icon-btn', label); b.type = 'button'; b.title = title; b.onclick = fn; tools.append(b); return b; };
+    tool('+', 'Zoom in (or Ctrl + wheel)', () => zoom(0.7));
+    tool('−', 'Zoom out', () => zoom(1 / 0.7));
+    tool('reset', 'Show everything (or double-click)', reset);
+    tool('download SVG', 'Download the picture as an SVG file', () => {
+      // Inline the theme colours so the file looks the same anywhere.
+      const css = getComputedStyle(box);
+      let text = new XMLSerializer().serializeToString(s);
+      text = text.replace(/var\(--([a-z0-9-]+)\)/g, (m, name) => css.getPropertyValue('--' + name).trim() || '#888');
+      const bg = css.getPropertyValue('--surface').trim();
+      text = text.replace(/^<svg([^>]*)>/, (m, attrs) => `<svg${attrs} xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif"><style>.plot-dot,.plot-stroke{fill:none;stroke-linecap:round}.plot-dot-ring{fill:none;stroke:${bg};stroke-linecap:round}.plot-axis{stroke:${css.getPropertyValue('--line').trim()};fill:none}.plot-label,.plot-text{fill:${css.getPropertyValue('--ink').trim()};font-size:12px}.plot-text{text-anchor:middle;dominant-baseline:middle}</style><rect width="100%" height="100%" fill="${bg}"/>`);
+      const a = el('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+      a.download = (v.title || 'plot').replace(/[^\w.-]+/g, '_') + '.svg';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    box.append(tools);
+    return box;
+  }
+
   async function copyText(text, btn) {
     try { await navigator.clipboard.writeText(text); btn.textContent = 'copied'; }
     catch (e) {
@@ -1264,7 +1482,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   });
   // Clicking empty console space focuses the prompt (but not when selecting text).
   $('console').addEventListener('click', (e) => {
-    if (e.target.closest('button, a, textarea, select, .rep') || String(window.getSelection())) return;
+    if (e.target.closest('button, a, textarea, select, .rep, .plot') || String(window.getSelection())) return;
     code.focus();
   });
 
