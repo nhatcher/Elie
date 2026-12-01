@@ -248,6 +248,130 @@ print(E * P == P * e(rep_matrices([1,1], A2), 1));
 P",
     },
     Example {
+        title: "E8 in its Coxeter plane",
+        category: "Plots",
+        description: "240 roots on 8 rings of 30, and the 6720 edges of the Gosset polytope.",
+        code: "// E8 in its Coxeter plane. The Coxeter element (the product of the simple
+// reflections) acts on this plane as a rotation by 2π/30, so the 240
+// roots fall into 8 rings of 30. Edges join roots at 60°: the 6720 edges
+// of the Gosset polytope 4_21. Try other groups: F4, E6, E7, D6, A7, ...
+let g = E8;
+let n = n_cols(Cartan(g));
+
+// Inner products of the simple roots, and their lengths.
+let G = [];
+for i in 0..n {
+    let row = [];
+    for j in 0..n { row.push(inprod(id(n, i), id(n, j), g)); }
+    G.push(row);
+}
+let len = [];
+for i in 0..n { len.push(sqrt(G[i][i].to_float())); }
+
+// Split the Dynkin diagram into two sets of pairwise unconnected nodes.
+let side = [];
+for i in 0..n { side.push(-1); }
+side[0] = 0;
+for step in 0..n {
+    for i in 0..n {
+        for j in 0..n {
+            if i != j && G[i][j] != 0 && side[i] >= 0 && side[j] < 0 { side[j] = 1 - side[i]; }
+        }
+    }
+}
+
+// The Perron–Frobenius eigenvector z of the diagram, by power iteration.
+let z = [];
+for i in 0..n { z.push(1.0); }
+for it in 0..400 {
+    let w = [];
+    for i in 0..n {
+        let s = 2.0 * z[i];
+        for j in 0..n { if i != j { s -= 2.0 * G[i][j] / (len[i] * len[j]) * z[j]; } }
+        w.push(s);
+    }
+    let top = 0.0;
+    for x in w { if x > top { top = x; } }
+    z = [];
+    for x in w { z.push(x / top); }
+}
+
+// Steinberg: the plane is spanned by P0 = Σ z_i α_i/|α_i| over one side
+// and P1 over the other. Their Gram matrix gives orthonormal coordinates.
+let p00 = 0.0; let p11 = 0.0; let p01 = 0.0;
+for i in 0..n {
+    for j in 0..n {
+        let b = G[i][j] / (len[i] * len[j]) * z[i] * z[j];
+        if side[i] == 0 && side[j] == 0 { p00 += b; }
+        if side[i] == 1 && side[j] == 1 { p11 += b; }
+        if side[i] == 0 && side[j] == 1 { p01 += b; }
+    }
+}
+
+// Project every root.
+let roots = [];
+for r in pos_roots(g) { roots.push(r); roots.push(-r); }
+let RG = roots * G;
+let pts = [];
+let radius = [];
+for k in 0..roots.len() {
+    let a = 0.0; let b = 0.0;
+    for i in 0..n {
+        let t = RG[k][i] / len[i] * z[i];
+        if side[i] == 0 { a += t; } else { b += t; }
+    }
+    let x = a / sqrt(p00);
+    let y = (b - p01 / p00 * a) / sqrt(p11 - p01 * p01 / p00);
+    pts.push([x, y]);
+    radius.push(sqrt(x * x + y * y));
+}
+
+// Rings by radius: the Coxeter element rotates each one.
+let rings = [];
+for r in radius {
+    let found = false;
+    for q in rings { if abs(q - r) < 1e-6 { found = true; } }
+    if !found { rings.push(r); }
+}
+rings.sort();
+let ring = [];
+for r in radius {
+    let i = 0;
+    while abs(rings[i] - r) >= 1e-6 { i += 1; }
+    ring.push(i);
+}
+
+// Edges: roots at 60°, i.e. 2(α,β) = (α,α) = (β,β), coloured by the
+// outer ring they reach.
+let IP = RG * transpose(roots);
+let edges = [];
+for i in 0..rings.len() { edges.push([]); }
+let count = 0;
+for k in 0..roots.len() {
+    for l in k + 1..roots.len() {
+        if 2 * IP[k][l] == IP[k][k] && IP[k][k] == IP[l][l] {
+            let outer = if ring[k] > ring[l] { ring[k] } else { ring[l] };
+            edges[outer].push([pts[k][0], pts[k][1], pts[l][0], pts[l][1]]);
+            count += 1;
+        }
+    }
+}
+
+let p = plot(`${g} in its Coxeter plane: ${roots.len()} roots, ${count} edges`);
+for i in 0..rings.len() {
+    p.segments(edges[i], #{ color: i % 8 + 1, width: 0.5, opacity: 0.22 });
+}
+for i in 0..rings.len() {
+    let here = [];
+    let hovers = [];
+    for k in 0..roots.len() {
+        if ring[k] == i { here.push(pts[k]); hovers.push(`root ${roots[k]}`); }
+    }
+    p.points(here, #{ color: i % 8 + 1, size: 2.6, hovers: hovers });
+}
+p",
+    },
+    Example {
         title: "The roots of G2",
         category: "Plots",
         description: "A root system drawn from LiE's inner products.",

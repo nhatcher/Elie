@@ -186,6 +186,19 @@ await page.mouse.move(dotAt.x, dotAt.y);
 const tipText = await page.evaluate(() => { const t = [...document.querySelectorAll('.cell')].pop().querySelector('.plot-tip'); return t.hidden ? '' : t.textContent; });
 check('plot hover', tipText.startsWith('a') && tipText.includes('(0, 0)'), tipText);
 await page.mouse.move(0, 0);
+// The flagship example: E8 in its Coxeter plane (240 roots, 6720 edges).
+const nE8 = await page.evaluate(() => document.querySelectorAll('.cell').length);
+await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.example')].find((x) => x.querySelector('.t').textContent === 'E8 in its Coxeter plane');
+  c.querySelector('.btn-run').click();
+});
+await page.waitForFunction((n) => document.querySelectorAll('.cell').length === n + 1 && !document.querySelector('.cell .pending'), { timeout: 60000 }, nE8);
+const e8 = await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.cell')].pop();
+  const dots = [...c.querySelectorAll('path.plot-dot')].map((p) => (p.getAttribute('d').match(/M/g) || []).length);
+  return { title: c.querySelector('.plot-title')?.textContent || c.innerText.slice(0, 200), rings: dots.length, sizes: [...new Set(dots)] };
+});
+check('E8 in its Coxeter plane', e8.title.includes('240 roots, 6720 edges') && e8.rings === 8 && e8.sizes.length === 1 && e8.sizes[0] === 30, JSON.stringify(e8));
 
 // Stop a long computation
 await page.click('#code');
