@@ -162,6 +162,65 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .group-chip .dk-node { fill: var(--accent-soft); }
 .group-chip .dk-node.short { fill: var(--accent); }
 
+/* Representations (rep_matrices): a card with generator picker and views */
+.cell-out > .value.rep { flex: 1 1 100%; }
+.rep { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 8px; min-width: 0; }
+.rep-head { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
+.rep-title { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+.rep-title .w { font-family: var(--font-mono); font-size: 13.5px; color: var(--weight); font-weight: 500; }
+.rep-title b { color: var(--accent); }
+.rep-facts { font-size: 12.5px; color: var(--muted); }
+.rep-badge { margin-left: auto; border: 0; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }
+.rep-badge.ok { background: var(--accent-soft); color: var(--accent); }
+.rep-badge.bad { background: var(--danger-soft); color: var(--danger); }
+.rep-checks { margin: 0; padding: 6px 10px; list-style: none; font-size: 12.5px; background: var(--surface-2); border-radius: 6px; display: grid; gap: 1px; }
+.rep-checks .mark { font-weight: 700; color: var(--accent); }
+.rep-checks .bad, .rep-checks .bad .mark { color: var(--danger); }
+.rep-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.rep-dynkin { gap: 4px 18px; }
+.rep-dynkin figcaption { font-size: 12px; }
+.rep-dynkin .dk-node { cursor: pointer; }
+.rep-dynkin .dk-node:hover { stroke-width: 3; }
+.rep-dynkin .dk-node.sel { stroke: var(--weight); stroke-width: 3.2; }
+.rep-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 0 7px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.75; }
+.chip:hover { border-color: var(--accent); }
+.chip sub, .gen sub { font-size: 9.5px; }
+.chip[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chip-sep { width: 1px; align-self: stretch; background: var(--line); margin: 3px 2px; }
+.rep-view { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.rep select { font-size: 12.5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 6px; }
+.rep-body { min-width: 0; }
+.rep-body .scroll { max-height: 440px; }
+.rep-matrix { border-collapse: separate; border-spacing: 0; font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rep-matrix th, .rep-matrix td { padding: 0 5px; text-align: right; line-height: 1.6; }
+.rep-matrix tr:first-child th { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--muted); font-weight: 500; font-size: 10.5px; }
+.rep-matrix th.rowh { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; color: var(--muted); font-weight: 400; white-space: nowrap; padding-right: 10px; }
+.rep-matrix th.corner { position: sticky; left: 0; z-index: 2; text-align: left; color: var(--accent); font-size: 12.5px; font-weight: 600; }
+.rep-matrix .rowh .w { color: var(--weight); margin-left: 6px; }
+.rep-matrix td.z { color: var(--muted); opacity: .35; }
+.rep-matrix td.nz { font-weight: 600; }
+.rep-matrix td.neg { color: var(--weight); }
+.rep-matrix .wsc { border-left: 1px solid var(--line); }
+.rep-matrix tr.wsr > * { border-top: 1px solid var(--line); }
+.rep-matrix .hl { background: var(--surface-2); }
+.rep-matrix td.hit { background: var(--accent-soft); opacity: 1; }
+.rep-status { font-size: 12px; color: var(--muted); min-height: 1.6em; font-family: var(--font-mono); }
+.rep-action { font-family: var(--font-mono); font-size: 13px; line-height: 1.75; max-height: 440px; overflow: auto; }
+.rep-action .vi, .rep-basis .vi { border-bottom: 1px dotted var(--muted); cursor: help; }
+.rep-action .co { font-weight: 600; }
+.rep-action .co.neg { color: var(--weight); }
+.gen { color: var(--accent); font-weight: 600; }
+.rep-pattern { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; image-rendering: pixelated; cursor: crosshair; }
+.rep-basis { border-collapse: collapse; font-size: 12.5px; }
+.rep-basis th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 2px 10px 4px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+.rep-basis td { padding: 0 14px 0 0; line-height: 1.7; font-family: var(--font-mono); white-space: nowrap; }
+.rep-basis td.w { color: var(--weight); }
+.rep-basis td.how { font-family: var(--font-body); color: var(--muted); }
+.rep-more { border: 0; background: transparent; color: var(--accent); font-size: 12.5px; padding: 4px 0; text-decoration: underline; }
+.rep-foot { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 6px; }
+.rep-foot .icon-btn { border: 1px solid var(--line); line-height: 1.7; }
+
 /* Prompt (docked at the bottom of the console) */
 .composer {
   position: sticky; bottom: var(--footer-h, 36px); z-index: 3;
@@ -448,7 +507,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     }
     for (const n of nodes) {
       const [x, y] = P(n);
-      const c = svg('circle', { class: 'dk-node' + (n.short ? ' short' : ''), cx: x, cy: y, r: R });
+      const c = svg('circle', { class: 'dk-node' + (n.short ? ' short' : ''), cx: x, cy: y, r: R, 'data-node': offset + n.i });
       c.append(svg('title', {}, 'node ' + (offset + n.i) + (n.short ? ' (short root)' : '')));
       s.append(c);
       if (labels) {
@@ -550,6 +609,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         return c;
       }
       case 'diagram': return renderDynkin(v.components, v.torus, { unit: 34, radius: 6.5, labels: true });
+      case 'rep': return renderRep(v);
       case 'tex': return el('pre', 'v-tex', v.value);
       default: return el('pre', 'v-tex', v.value);
     }
@@ -562,10 +622,402 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       case 'pol': return 'polynomial · ' + plural(v.terms.length, 'term');
       case 'grp': return 'group';
       case 'diagram': return 'diagram of ' + v.group;
+      case 'rep': return 'representation';
       case 'tex': return 'text';
       case 'bool': return 'boolean';
       default: return v.type || 'value';
     }
+  }
+
+  // ---- representations (rep_matrices) ----
+  // A representation arrives without its matrices; the card asks the worker
+  // for one generator at a time (sparse rows/columns/values) and caches it.
+  const repRequests = new Map();
+  let repRequestId = 1, workerGen = 0;
+  function fetchGenerator(repId, name) {
+    return new Promise((resolve, reject) => {
+      const id = repRequestId++;
+      repRequests.set(id, { resolve, reject });
+      worker.postMessage({ type: 'rep_generator', id, rep: repId, name });
+    });
+  }
+  function rejectRepRequests(msg) {
+    for (const p of repRequests.values()) p.reject(new Error(msg));
+    repRequests.clear();
+  }
+  const SUBS = '₀₁₂₃₄₅₆₇₈₉';
+  function subscript(n) { return String(n).replace(/\d/g, (d) => SUBS[d]); }
+  function genLabel(name) {
+    const g = el('span', 'gen');
+    g.append(name[0], el('sub', null, name.slice(1)));
+    return g;
+  }
+  function genText(name) { return name[0] + subscript(name.slice(1)); }
+
+  function renderRep(v) {
+    const n = v.dim, s = v.ss_rank, r = v.rank;
+    const wOf = [], spaceStart = new Set(v.spaces.map((sp) => sp.offset));
+    for (const sp of v.spaces) for (let t = 0; t < sp.dim; t++) wOf.push(sp.w);
+    const gens = [];
+    for (let i = 1; i <= s; i++) gens.push('e' + i);
+    for (let i = 1; i <= s; i++) gens.push('f' + i);
+    for (let i = 1; i <= r; i++) gens.push('h' + i);
+    const state = { gen: gens[0] || null, view: n <= 40 ? 'matrix' : n <= 3000 ? 'action' : 'pattern', cache: new Map(), session: workerGen, token: 0 };
+    const card = el('div', 'rep');
+
+    // Header: name, size, checks.
+    const head = el('div', 'rep-head');
+    const title = el('span', 'rep-title');
+    title.append('V', el('span', 'w', weight(v.highest_weight)), ' of ', el('b', null, v.group));
+    head.append(title, el('span', 'rep-facts', 'dimension ' + n + ' · ' + plural(gens.length, 'generator')));
+    const ok = v.checks.every((c) => c.passed);
+    const badge = el('button', 'rep-badge ' + (ok ? 'ok' : 'bad'), (ok ? '✓ ' : '✗ ') + (ok ? 'verified' : 'a check failed'));
+    badge.type = 'button';
+    badge.title = 'Show the relations checked after the construction';
+    badge.setAttribute('aria-expanded', 'false');
+    const checks = el('ul', 'rep-checks');
+    checks.hidden = true;
+    for (const c of v.checks) {
+      const li = el('li', c.passed ? 'ok' : 'bad');
+      li.append(el('span', 'mark', c.passed ? '✓' : '✗'), document.createTextNode(' ' + c.name));
+      checks.append(li);
+    }
+    badge.onclick = () => { checks.hidden = !checks.hidden; badge.setAttribute('aria-expanded', String(!checks.hidden)); };
+    head.append(badge);
+
+    // Controls: clickable Dynkin diagram, generator chips, view menu.
+    const controls = el('div', 'rep-controls');
+    let diagram = null;
+    if (v.components.length) {
+      diagram = renderDynkin(v.components, 0, { unit: 26, radius: 6, labels: true });
+      diagram.classList.add('rep-dynkin');
+      diagram.title = 'Click a node: e, then f, then h of that node';
+      diagram.querySelectorAll('circle.dk-node').forEach((c) => {
+        c.addEventListener('click', () => {
+          const i = c.dataset.node;
+          const order = ['e' + i, 'f' + i, 'h' + i];
+          const k = order.indexOf(state.gen);
+          select(order[(k + 1) % 3]);
+        });
+      });
+      controls.append(diagram);
+    }
+    const chips = el('div', 'rep-chips');
+    chips.setAttribute('role', 'tablist');
+    chips.setAttribute('aria-label', 'Generator');
+    let prevKind = null;
+    for (const g of gens) {
+      if (prevKind && prevKind !== g[0]) chips.append(el('span', 'chip-sep'));
+      prevKind = g[0];
+      const b = el('button', 'chip');
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.dataset.gen = g;
+      b.append(g[0], el('sub', null, g.slice(1)));
+      b.onclick = () => select(g);
+      chips.append(b);
+    }
+    controls.append(chips);
+    const viewBox = el('label', 'rep-view');
+    viewBox.append('view');
+    const viewSel = el('select');
+    for (const [k, label] of [['matrix', 'Matrix'], ['action', 'Action'], ['pattern', 'Pattern'], ['basis', 'Basis']]) {
+      const o = el('option', null, label);
+      o.value = k;
+      if (k === 'matrix' && n > 150) { o.disabled = true; o.textContent = 'Matrix (up to 150)'; }
+      viewSel.append(o);
+    }
+    viewSel.value = state.view;
+    viewSel.onchange = () => { state.view = viewSel.value; show(); };
+    viewBox.append(viewSel);
+    controls.append(viewBox);
+
+    const body = el('div', 'rep-body');
+    const status = el('div', 'rep-status');
+    status.setAttribute('aria-live', 'polite');
+    card.append(head, checks, controls, body, status, exportBar());
+
+    function vLabel(k) {
+      const x = el('span', 'vi', 'v' + k);
+      x.title = 'weight ' + weight(wOf[k]);
+      return x;
+    }
+
+    async function getGen(name) {
+      if (state.cache.has(name)) return state.cache.get(name);
+      if (state.session !== workerGen) throw new Error('The session was restarted after this was computed; evaluate it again to see its matrices.');
+      const data = await fetchGenerator(v.id, name);
+      state.cache.set(name, data);
+      return data;
+    }
+
+    function select(g) {
+      state.gen = g;
+      chips.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.gen === g)));
+      if (diagram) diagram.querySelectorAll('circle.dk-node').forEach((c) => c.classList.toggle('sel', c.dataset.node === g.slice(1)));
+      if (state.view === 'basis') { state.view = n <= 150 ? 'matrix' : n <= 3000 ? 'action' : 'pattern'; viewSel.value = state.view; }
+      show();
+    }
+
+    async function show() {
+      const token = ++state.token;
+      body.textContent = '';
+      status.textContent = '';
+      if (state.view === 'basis') { body.append(basisView()); return; }
+      if (!state.gen) { body.append(el('p', 'note', 'This group has no generators.')); return; }
+      body.append(el('div', 'pending', 'loading ' + genText(state.gen) + '…'));
+      let data;
+      try { data = await getGen(state.gen); } catch (e) {
+        if (token !== state.token) return;
+        body.textContent = '';
+        body.append(el('div', 'error', e.message));
+        return;
+      }
+      if (token !== state.token) return;
+      body.textContent = '';
+      const view = state.view === 'matrix' && n > 150 ? 'action' : state.view;
+      body.append(view === 'matrix' ? matrixView(state.gen, data) : view === 'action' ? actionView(state.gen, data) : patternView(state.gen, data));
+    }
+
+    function describeEntry(name, r, c, x) {
+      return genText(name) + ' · v' + c + ' ' + weight(wOf[c]) + (x ? ' has coefficient ' + x + ' on v' + r + ' ' + weight(wOf[r]) : ' has no v' + r + ' component');
+    }
+
+    function matrixView(name, data) {
+      const M = new Map();
+      for (let k = 0; k < data.v.length; k++) M.set(data.r[k] * n + data.c[k], data.v[k]);
+      const wrap = el('div', 'scroll');
+      const t = el('table', 'rep-matrix');
+      const hr = el('tr');
+      const corner = el('th', 'corner');
+      corner.append(genLabel(name));
+      hr.append(corner);
+      for (let c = 0; c < n; c++) {
+        const th = el('th', spaceStart.has(c) && c > 0 ? 'wsc' : null, 'v' + c);
+        th.title = 'weight ' + weight(wOf[c]);
+        hr.append(th);
+      }
+      t.append(hr);
+      for (let r0 = 0; r0 < n; r0++) {
+        const tr = el('tr', spaceStart.has(r0) && r0 > 0 ? 'wsr' : null);
+        const rh = el('th', 'rowh');
+        rh.append(el('span', null, 'v' + r0), el('span', 'w', weight(wOf[r0])));
+        tr.append(rh);
+        for (let c = 0; c < n; c++) {
+          const x = M.get(r0 * n + c) || 0;
+          const cls = [x === 0 ? 'z' : 'nz'];
+          if (x < 0) cls.push('neg');
+          if (spaceStart.has(c) && c > 0) cls.push('wsc');
+          const td = el('td', cls.join(' '), x === 0 ? '·' : x < 0 ? '−' + (-x) : String(x));
+          td.dataset.r = r0;
+          td.dataset.c = c;
+          tr.append(td);
+        }
+        t.append(tr);
+      }
+      // Hover: highlight the row and column, describe the entry.
+      let lit = [];
+      const clear = () => { lit.forEach((e) => e.classList.remove('hl', 'hit')); lit = []; };
+      t.addEventListener('mouseover', (e) => {
+        const td = e.target.closest('td');
+        if (!td) return;
+        clear();
+        const r0 = +td.dataset.r, c = +td.dataset.c;
+        const rows = t.rows;
+        for (const cell of rows[r0 + 1].cells) { cell.classList.add('hl'); lit.push(cell); }
+        for (const row of rows) { const cell = row.cells[c + 1]; cell.classList.add('hl'); lit.push(cell); }
+        td.classList.add('hit');
+        status.textContent = describeEntry(name, r0, c, M.get(r0 * n + c) || 0);
+      });
+      t.addEventListener('mouseleave', () => { clear(); status.textContent = ''; });
+      wrap.append(t);
+      return wrap;
+    }
+
+    function actionView(name, data, all) {
+      const cols = new Map();
+      for (let k = 0; k < data.v.length; k++) {
+        const c = data.c[k];
+        if (!cols.has(c)) cols.set(c, []);
+        cols.get(c).push([data.r[k], data.v[k]]);
+      }
+      const keys = [...cols.keys()].sort((a, b) => a - b);
+      const box = el('div', 'rep-action');
+      const LIMIT = 300;
+      for (const c of all ? keys : keys.slice(0, LIMIT)) {
+        const line = el('div');
+        line.append(genLabel(name), ' · ', vLabel(c), ' = ');
+        cols.get(c).sort((a, b) => a[0] - b[0]).forEach(([r0, x], k) => {
+          if (k > 0) line.append(x < 0 ? ' − ' : ' + ');
+          const a = k > 0 ? Math.abs(x) : x;
+          const coef = a === 1 ? '' : a === -1 ? '−' : (a < 0 ? '−' + (-a) : String(a)) + ' ';
+          if (coef) line.append(el('span', 'co' + (x < 0 ? ' neg' : ''), coef));
+          line.append(vLabel(r0));
+        });
+        box.append(line);
+      }
+      const rest = n - keys.length;
+      if (rest > 0) box.append(el('div', 'note', (keys.length ? 'The other ' : 'All ') + plural(rest, 'basis vector') + ' map to 0.'));
+      if (!all && keys.length > LIMIT) {
+        const more = el('button', 'rep-more', 'show all ' + keys.length + ' lines');
+        more.type = 'button';
+        more.onclick = () => box.replaceWith(actionView(name, data, true));
+        box.append(more);
+      }
+      return box;
+    }
+
+    function patternView(name, data) {
+      const css = getComputedStyle(card);
+      const size = Math.min(520, Math.max(240, n)), dpr = window.devicePixelRatio || 1;
+      const canvas = el('canvas', 'rep-pattern');
+      canvas.width = Math.round(size * dpr);
+      canvas.height = canvas.width;
+      canvas.style.width = size + 'px';
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', 'Non-zero pattern of ' + name + ', ' + data.v.length + ' non-zero entries');
+      const ctx = canvas.getContext('2d');
+      const k = canvas.width / n, cell = Math.max(k, 1.5 * dpr);
+      if (n <= 400) {
+        ctx.strokeStyle = css.getPropertyValue('--hair').trim() || '#e9eef2';
+        ctx.lineWidth = 1;
+        for (const o of spaceStart) {
+          if (o === 0) continue;
+          ctx.beginPath(); ctx.moveTo(o * k, 0); ctx.lineTo(o * k, canvas.height); ctx.moveTo(0, o * k); ctx.lineTo(canvas.width, o * k); ctx.stroke();
+        }
+      }
+      const pos = css.getPropertyValue('--accent').trim(), neg = css.getPropertyValue('--weight').trim();
+      const M = new Map();
+      for (let t = 0; t < data.v.length; t++) {
+        ctx.fillStyle = data.v[t] > 0 ? pos : neg;
+        ctx.fillRect(data.c[t] * k, data.r[t] * k, cell, cell);
+        M.set(data.r[t] * n + data.c[t], data.v[t]);
+      }
+      canvas.addEventListener('mousemove', (e) => {
+        const b = canvas.getBoundingClientRect();
+        const c = Math.min(n - 1, Math.floor((e.clientX - b.left) / b.width * n));
+        const r0 = Math.min(n - 1, Math.floor((e.clientY - b.top) / b.height * n));
+        status.textContent = describeEntry(name, r0, c, M.get(r0 * n + c) || 0);
+      });
+      canvas.addEventListener('mouseleave', () => { status.textContent = ''; });
+      const box = el('div');
+      box.append(canvas, el('div', 'note', data.v.length + ' non-zero entries; teal positive, amber negative. Rows are images, columns are basis vectors.'));
+      return box;
+    }
+
+    function basisView(all) {
+      const wrap = el('div', 'scroll');
+      const t = el('table', 'rep-basis');
+      const hr = el('tr');
+      for (const h of ['vector', 'weight', 'depth', 'obtained as']) hr.append(el('th', null, h));
+      t.append(hr);
+      const depth = [];
+      for (const sp of v.spaces) for (let i = 0; i < sp.dim; i++) depth.push(sp.depth);
+      const LIMIT = 500;
+      for (let k = 0; k < (all ? n : Math.min(n, LIMIT)); k++) {
+        const p = v.provenance[k];
+        let how;
+        if (k === 0) how = 'highest weight vector';
+        else if (p) how = 'f' + subscript(p[0]) + (p[1] > 1 ? '⁽' + String(p[1]).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) + '⁾' : '') + ' v' + p[2];
+        else how = 'lattice basis vector';
+        const tr = el('tr');
+        tr.append(el('td', null, 'v' + k), el('td', 'w', weight(wOf[k])), el('td', null, String(depth[k])), el('td', 'how', how));
+        t.append(tr);
+      }
+      wrap.append(t);
+      const box = el('div');
+      box.append(wrap);
+      if (!all && n > LIMIT) {
+        const more = el('button', 'rep-more', 'show all ' + n + ' basis vectors');
+        more.type = 'button';
+        more.onclick = () => box.replaceWith(basisView(true));
+        box.append(more);
+      }
+      box.append(el('div', 'note', 'f⁽ᵏ⁾ = fᵏ/k! is a divided power. The basis spans Kostant\'s integral form, so every matrix is an integer matrix.'));
+      return box;
+    }
+
+    function exportBar() {
+      const foot = el('div', 'rep-foot');
+      foot.append('Export all matrices as');
+      const fmt = el('select');
+      for (const [k, label] of [['json', 'JSON (sparse)'], ['python', 'Python / NumPy'], ['mathematica', 'Mathematica'], ['lie', 'LiE text']]) {
+        const o = el('option', null, label);
+        o.value = k;
+        if (k === 'lie' && n > 60) { o.disabled = true; o.textContent = 'LiE text (up to 60)'; }
+        fmt.append(o);
+      }
+      const copy = el('button', 'icon-btn', 'copy');
+      copy.type = 'button';
+      const save = el('button', 'icon-btn', 'download');
+      save.type = 'button';
+      const run = async (btn, then) => {
+        const label = btn.textContent;
+        btn.textContent = 'preparing…';
+        try {
+          const text = await exportText(fmt.value);
+          btn.textContent = label;
+          then(text);
+        } catch (e) {
+          btn.textContent = label;
+          status.textContent = e.message;
+        }
+      };
+      copy.onclick = () => run(copy, (text) => copyText(text, copy));
+      save.onclick = () => run(save, (text) => {
+        const ext = { json: 'json', python: 'py', mathematica: 'm', lie: 'txt' }[fmt.value];
+        const a = el('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+        a.download = 'V' + v.highest_weight.join('_') + '_' + v.group + '.' + ext;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+      foot.append(fmt, copy, save);
+      return foot;
+    }
+
+    async function exportText(format) {
+      const mats = [];
+      for (const g of gens) mats.push([g, await getGen(g)]);
+      const hw = weight(v.highest_weight);
+      const triples = (d) => d.v.map((x, k) => [d.r[k], d.c[k], x]);
+      if (format === 'json') {
+        const gensObj = {};
+        for (const [g, d] of mats) gensObj[g] = triples(d);
+        return JSON.stringify({ group: v.group, highest_weight: v.highest_weight, dim: n, weights: wOf, entries: 'rows of [row, column, value], 0-based; matrices act on column vectors', generators: gensObj });
+      }
+      if (format === 'python') {
+        const out = ['# Representation V' + hw + ' of ' + v.group + ', dimension ' + n + ' (LiE Notebooks).',
+          '# Basis vectors v0..v' + (n - 1) + '; weights[k] is the weight of v_k. Matrices act on column vectors.',
+          'import numpy as np', '', 'n = ' + n, 'weights = ' + JSON.stringify(wOf), '', '',
+          'def _matrix(entries):', '    m = np.zeros((n, n), dtype=np.int64)', '    for i, j, x in entries:', '        m[i, j] = x', '    return m', '', ''];
+        for (const [g, d] of mats) out.push(g + ' = _matrix([' + triples(d).map((t) => '(' + t.join(', ') + ')').join(', ') + '])');
+        return out.join('\n') + '\n';
+      }
+      if (format === 'mathematica') {
+        const out = ['(* Representation V' + hw + ' of ' + v.group + ', dimension ' + n + '. Matrices act on column vectors. *)',
+          'weights = ' + JSON.stringify(wOf).replace(/\[/g, '{').replace(/\]/g, '}') + ';'];
+        for (const [g, d] of mats) {
+          const rules = triples(d).map(([i, j, x]) => '{' + (i + 1) + ',' + (j + 1) + '}->' + x).join(', ');
+          out.push(g + ' = SparseArray[{' + rules + '}, {' + n + ', ' + n + '}];');
+        }
+        return out.join('\n') + '\n';
+      }
+      // LiE text: dense matrices, as LiE prints them.
+      const out = [];
+      for (const [g, d] of mats) {
+        const m = Array.from({ length: n }, () => new Array(n).fill(0));
+        for (const [i, j, x] of triples(d)) m[i][j] = x;
+        const w = Math.max(...m.flat().map((x) => String(x).length));
+        out.push(g + ' =\n' + m.map((row, i) => (i ? ',[' : '[[') + row.map((x) => String(x).padStart(w)).join(',') + ']').join('\n') + '\n]');
+      }
+      return out.join('\n') + '\n';
+    }
+
+    if (state.gen) select(state.gen); else show();
+    return card;
   }
 
   async function copyText(text, btn) {
@@ -640,6 +1092,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   // ---- worker management ----
   function startWorker() {
     ready = false;
+    workerGen += 1;
     setState('starting');
     worker = new Worker(new URL('worker.js', document.baseURI), { type: 'module' });
     worker.onmessage = (ev) => {
@@ -654,6 +1107,12 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         pump();
       } else if (m.type === 'result') {
         finish(m.result);
+      } else if (m.type === 'rep_generator') {
+        const p = repRequests.get(m.id);
+        if (p) {
+          repRequests.delete(m.id);
+          if (m.error) p.reject(new Error(m.error)); else p.resolve(m.data);
+        }
       } else if (m.type === 'fatal') {
         setState('error');
         startupError('LiE could not start in this browser: ' + m.error);
@@ -702,6 +1161,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   function stop() {
     if (!busy) return;
     worker.terminate();
+    rejectRepRequests('The session was restarted; evaluate the representation again.');
     clearTimeout(timer);
     clearInterval(busy.tick);
     stopBtn.hidden = true;
@@ -720,7 +1180,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   });
   // Clicking empty console space focuses the prompt (but not when selecting text).
   $('console').addEventListener('click', (e) => {
-    if (e.target.closest('button, a, textarea') || String(window.getSelection())) return;
+    if (e.target.closest('button, a, textarea, select, .rep') || String(window.getSelection())) return;
     code.focus();
   });
 
