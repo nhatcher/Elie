@@ -108,6 +108,50 @@ impl RowSpace {
     pub fn pivots(&self) -> Vec<usize> {
         self.rows.iter().map(|r| r.0).collect()
     }
+
+    /// A basis of the vectors orthogonal to every kept vector, that is the
+    /// solutions `x` of `M x = 0` when the kept vectors are the rows of
+    /// `M`. Each basis vector is a primitive integer vector with a 1 (before
+    /// scaling) at one free column and 0 at the others, so the basis is in
+    /// echelon form.
+    pub fn kernel(&self) -> Vec<Vec<Integer>> {
+        let pivots = self.pivots();
+        let mut out = Vec::new();
+        for free in (0..self.width).filter(|c| !pivots.contains(c)) {
+            // x_free = 1, x_pivot = -R[free] for each reduced row R.
+            let mut x = vec![Rational::ZERO; self.width];
+            x[free] = Rational::ONE;
+            for (p, row, _) in &self.rows {
+                x[*p] = row[free].neg();
+            }
+            out.push(primitive(&x));
+        }
+        out
+    }
+}
+
+/// The primitive integer vector (positive multiple, coprime entries) on the
+/// line of a non-zero rational vector.
+pub fn primitive(x: &[Rational]) -> Vec<Integer> {
+    let mut den = Integer::ONE;
+    for v in x {
+        let g = den.gcd(v.denom());
+        den = (&den * v.denom()).div_trunc(&g).unwrap();
+    }
+    let ints: Vec<Integer> = x.iter().map(|v| (v.numer() * &den).div_trunc(v.denom()).unwrap()).collect();
+    let g = ints.iter().fold(Integer::ZERO, |g, v| g.gcd(v));
+    if g.is_zero() || g.is_one() { ints } else { ints.iter().map(|v| v.div_trunc(&g).unwrap()).collect() }
+}
+
+/// A basis of the null space `{x : M x = 0}` of an integer matrix given by
+/// its rows (each of length `width`), as primitive integer vectors in
+/// echelon form (see [`RowSpace::kernel`]).
+pub fn kernel(rows: &[Vec<Integer>], width: usize) -> Vec<Vec<Integer>> {
+    let mut space = RowSpace::new(width);
+    for r in rows {
+        space.try_add(r);
+    }
+    space.kernel()
 }
 
 /// Row reduction modulo the prime `2^31 - 1`, to find independent vectors
@@ -362,6 +406,26 @@ mod tests {
                     sum = sum.add(&c[k].mul(&Rational::from(y[col].clone())));
                 }
                 assert_eq!(sum, Rational::from(x[col].clone()));
+            }
+        }
+    }
+
+    #[test]
+    fn null_spaces() {
+        // x + 2y - z = 0, 2x + 4y - 2z = 0: a plane, with basis in echelon form.
+        let k = kernel(&[v(&[1, 2, -1]), v(&[2, 4, -2])], 3);
+        assert_eq!(k, vec![v(&[-2, 1, 0]), v(&[1, 0, 1])]);
+        // Fractions become primitive integer vectors: 2x + 3y = 0.
+        assert_eq!(kernel(&[v(&[2, 3])], 2), vec![v(&[-3, 2])]);
+        // Full rank: trivial kernel; no equations: everything.
+        assert!(kernel(&[v(&[1, 0]), v(&[0, 1])], 2).is_empty());
+        assert_eq!(kernel(&[], 2), vec![v(&[1, 0]), v(&[0, 1])]);
+        // Every kernel vector solves the system.
+        let m = vec![v(&[3, -1, 4, 1]), v(&[1, 5, -9, 2]), v(&[6, 5, 3, -5])];
+        for x in kernel(&m, 4) {
+            for r in &m {
+                let dot = r.iter().zip(&x).fold(Integer::ZERO, |a, (p, q)| a + p * q);
+                assert!(dot.is_zero());
             }
         }
     }

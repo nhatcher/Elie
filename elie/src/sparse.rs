@@ -255,6 +255,26 @@ impl SparseMatrix {
         self.data.iter().map(|r| r.iter().try_fold(0, |a, &(j, x)| entry::add(a, entry::mul(x, v[j])?))).collect()
     }
 
+    /// The Kronecker product `self ⊗ other`: the entry at
+    /// `(i·r' + k, j·c' + l)` is `self[i][j] · other[k][l]`, where `other`
+    /// is `r' × c'`.
+    pub fn kron(&self, other: &SparseMatrix) -> Result<SparseMatrix> {
+        let rows = self.rows.checked_mul(other.rows).ok_or(LieError::Overflow)?;
+        let cols = self.cols.checked_mul(other.cols).ok_or(LieError::Overflow)?;
+        let mut data = vec![Vec::new(); rows];
+        for (i, a) in self.data.iter().enumerate() {
+            for (k, b) in other.data.iter().enumerate() {
+                let row = &mut data[i * other.rows + k];
+                for &(j, x) in a {
+                    for &(l, y) in b {
+                        row.push((j * other.cols + l, entry::mul(x, y)?));
+                    }
+                }
+            }
+        }
+        Ok(SparseMatrix { rows, cols, data })
+    }
+
     /// The trace.
     pub fn trace(&self) -> Result<Entry> {
         (0..self.rows.min(self.cols)).try_fold(0, |a, i| entry::add(a, self.get(i, i)))
@@ -310,6 +330,18 @@ mod tests {
         let t = SparseMatrix::from_triples(2, 2, [(0, 1, 2), (0, 1, -2), (1, 0, 5)]).unwrap();
         assert_eq!(t.nnz(), 1);
         assert!(SparseMatrix::from_triples(1, 1, [(1, 0, 1)]).is_err());
+    }
+
+    #[test]
+    fn kronecker_product() {
+        let a = dense(&[&[1, 2], &[0, -1]]);
+        let b = dense(&[&[0, 3, 1]]);
+        let k = a.kron(&b).unwrap();
+        assert_eq!(k.to_dense(), Matrix::from_rows(&[[0, 3, 1, 0, 6, 2], [0, 0, 0, 0, -3, -1]]).unwrap());
+        // (A ⊗ B)(C ⊗ D) = AC ⊗ BD
+        let c = dense(&[&[2, 0], &[1, 1]]);
+        let d = dense(&[&[1], &[0], &[-2]]);
+        assert_eq!(k.mul(&c.kron(&d).unwrap()).unwrap(), a.mul(&c).unwrap().kron(&b.mul(&d).unwrap()).unwrap());
     }
 
     #[test]
