@@ -88,6 +88,59 @@ print(Bruhat_leq([1], y));
 KL_poly([], y)",
     },
     Example {
+        title: "All irreducibles up to a dimension",
+        category: "Representations",
+        description: "Every irreducible of a group by size, with its Dynkin labels.",
+        code: "// Every irreducible representation of g up to dimension D, smallest
+// first. An irreducible is given by its highest weight in Dynkin labels
+// [a1, ..., ar], one non-negative integer per node of the Dynkin diagram
+// (drawn below with its numbering). Try G2, where two different
+// irreducibles have dimension 77, or D4, A3, F4, ...
+let g = E6;
+let D = 3000;
+
+// The dimension grows with every label, so search outward from the
+// trivial representation and stop past D.
+fn irreps_up_to(g, D) {
+    let r = Lie_rank(g);
+    let found = [];
+    let seen = #{};
+    let queue = [zero(r)];
+    while queue.len() > 0 {
+        let w = queue.shift();
+        let key = `${w}`;
+        if key in seen { continue; }
+        seen[key] = true;
+        let d = dim(w, g);
+        if d > D { continue; }
+        found.push([d, w]);
+        for i in 0..r { let v = w; v[i] += 1; queue.push(v); }
+    }
+    found.sort(|a, b| a[0] - b[0]);
+    found
+}
+
+fn pad(s, n) { let t = `${s}`; while t.len() < n { t += \" \"; } t }
+
+let adj = expon(adjoint(g), 0);
+let list = irreps_up_to(g, D);
+print(`${list.len()} irreducible representations of ${g} of dimension at most ${D}:`);
+print(\"\");
+print(`${pad(\"dim\", 8)}${pad(\"Dynkin labels\", 20)}notes`);
+for x in list {
+    let w = x[1];
+    let notes = [];
+    if x[0] == 1 { notes.push(\"trivial\"); }
+    if w == adj { notes.push(\"adjoint\"); }
+    let dual = contragr(w, g);
+    if x[0] > 1 { notes.push(if dual == w { \"self-dual\" } else { `dual of ${dual}` }); }
+    let text = \"\";
+    for n in notes { text += if text == \"\" { n } else { `, ${n}` }; }
+    print(`${pad(x[0], 8)}${pad(w, 20)}${text}`);
+}
+diagram(g)",
+    },
+    Example {
         title: "Weight multiplicities",
         category: "Representations",
         description: "Freudenthal's formula on E8's 3875.",
