@@ -27,6 +27,8 @@ const checks = [];
 const check = (name, cond, detail) => checks.push(`${cond ? 'PASS' : 'FAIL'} ${name}${cond ? '' : ' :: ' + detail}`);
 let o = await run('let g = E6; dim([1,0,0,0,0,0], g)');
 check('let + dim', o.includes('27'), o);
+const labels = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [...c.querySelectorAll('.prompt')].map((e) => e.textContent).filter(Boolean); });
+check('In/Out labels', labels.join(' ') === 'In[1]:= Out[1]=', labels.join(' '));
 o = await run('dim([0,1,0,0,0,0], g)');
 check('variables persist', o.includes('78'), o);
 o = await run('setdefault(B3)');
@@ -78,6 +80,15 @@ await page.click('#tab-help');
 const links = await page.$$eval('#panel-help a', (a) => a.map((x) => x.href).join(' '));
 check('help links', links.includes('maavl/LiE') && links.includes('rhai.rs'), links);
 await page.click('#tab-functions');
+// The reference panel can be hidden and shown again; the footer links to GitHub.
+await page.click('#toggle-rail');
+const hidden = await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display === 'none' && document.getElementById('toggle-rail').getAttribute('aria-pressed') === 'false');
+await page.click('#toggle-rail');
+const shown = await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none');
+check('reference panel toggle', hidden && shown, JSON.stringify({ hidden, shown }));
+const gh = await page.$eval('#footer', (f) => [...f.querySelectorAll('a')].some((a) => a.href === 'https://github.com/nhatcher/Elie'));
+check('GitHub link in the footer', gh, 'missing');
+
 // Representation matrices: the card, switching generators, views, export.
 await browser.defaultBrowserContext().overridePermissions(new URL(url).origin, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
 const rep = '.cell:last-child .rep';

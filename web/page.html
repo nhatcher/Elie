@@ -85,6 +85,11 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.layout.rail-hidden { grid-template-columns: minmax(0, 1fr); }
+.layout.rail-hidden .sidebar { display: none; }
+.btn-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.btn-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (max-width: 560px) { .btn-toggle .lbl { display: none; } }
 
 /* Console */
 .console {
@@ -93,13 +98,19 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   min-height: calc(100vh - var(--header-h, 56px) - 32px - var(--footer-h, 36px));
 }
 .cells { display: flex; flex-direction: column; flex: 1; }
-.cell { padding: 7px 16px 8px; border-bottom: 1px solid var(--hair); min-width: 0; }
-.cell-in { display: flex; gap: 8px; align-items: baseline; }
-.prompt { flex: none; font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--accent); user-select: none; }
-.cell-in pre { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
-.cell-out { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; padding: 3px 0 0 20px; min-width: 0; }
-.cell-out > .value, .cell-out > .printed, .cell-out > .error, .cell-out > .lie-text { flex: 1 1 100%; min-width: 0; }
-.cell-out > .value { flex: 1 1 auto; }
+.cell {
+  padding: 7px 16px 8px; border-bottom: 1px solid var(--hair); min-width: 0;
+  display: grid; grid-template-columns: minmax(7.5ch, max-content) minmax(0, 1fr); column-gap: 10px; row-gap: 3px; align-items: baseline;
+}
+/* In[n]:= and Out[n]= labels in the first column, content in the second. */
+.cell-in, .cell-out { display: contents; }
+.cell > .error { grid-column: 1 / -1; }
+.prompt { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--accent); user-select: none; white-space: nowrap; }
+.prompt.out { color: var(--weight); align-self: start; padding-top: 3px; }
+.cell-out > :not(.prompt) { align-self: start; }
+.cell-in pre { margin: 0; min-width: 0; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.out-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; min-width: 0; }
+.out-row > .value { flex: 1 1 auto; min-width: 0; }
 .printed { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--muted); }
 .error { color: var(--danger); white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; border-left: 2px solid var(--danger); padding: 1px 0 1px 10px; background: var(--danger-soft); border-radius: 0 6px 6px 0; }
 .cell-meta { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); opacity: .55; transition: opacity .15s; white-space: nowrap; }
@@ -163,7 +174,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .group-chip .dk-node.short { fill: var(--accent); }
 
 /* Representations (rep_matrices): a card with generator picker and views */
-.cell-out > .value.rep { flex: 1 1 100%; }
+.out-row > .value.rep { flex: 1 1 100%; }
 .rep { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 8px; min-width: 0; }
 .rep-head { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
 .rep-title { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
@@ -230,7 +241,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   display: flex; align-items: flex-start; gap: 8px;
 }
 .composer:focus-within { box-shadow: inset 0 2px 0 var(--accent); }
-.composer .prompt { padding-top: 5px; font-size: 14px; }
+.composer .prompt { padding-top: 6px; min-width: 7.5ch; }
 .composer textarea {
   flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; font-family: var(--font-mono); font-size: 14px;
   line-height: 1.55; height: 2.1em; max-height: 40vh; padding: 3px 0;
@@ -303,15 +314,19 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       </div>
     </div>
     <button class="btn btn-stop" id="stop" hidden>Stop</button>
+    <button class="btn btn-toggle" id="toggle-rail" aria-pressed="true" aria-controls="sidebar" title="Show or hide the reference panel">
+      <svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><rect x="1" y="1" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 1.5v11" stroke="currentColor" stroke-width="1.5"/></svg>
+      <span class="lbl">Reference</span>
+    </button>
     <button class="btn" id="clear" title="Clear the console (Ctrl+L); variables are kept">Clear</button>
   </div>
 </header>
 
-<main class="layout">
+<main class="layout" id="layout">
   <section class="console" id="console" aria-label="Console">
     <div class="cells" id="cells" aria-live="polite"></div>
     <form class="composer" id="composer">
-      <span class="prompt" aria-hidden="true">›</span>
+      <span class="prompt" id="in-label" aria-hidden="true">In[1]:=</span>
       <label for="code" hidden>LiE input</label>
       <textarea id="code" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="tensor([1,0], [0,1], A2)"></textarea>
       <button type="submit" class="run" id="run" title="Run (Enter)" aria-label="Run">
@@ -320,7 +335,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     </form>
   </section>
 
-  <aside class="sidebar" aria-label="Reference">
+  <aside class="sidebar" id="sidebar" aria-label="Reference">
     <div class="rail" id="rail">
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" id="tab-functions" aria-selected="true" aria-controls="panel-functions">Functions</button>
@@ -352,6 +367,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         <div class="links">
           <a class="link-card" href="http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/" target="_blank" rel="noopener"><b>LiE ↗</b><span>The original package by M. van Leeuwen, A. Cohen and B. Lisser: manual and background.</span></a>
           <a class="link-card" href="https://rhai.rs/book/" target="_blank" rel="noopener"><b>Rhai ↗</b><span>The scripting language used here: loops, functions, strings, maps.</span></a>
+          <a class="link-card" href="https://github.com/nhatcher/Elie" target="_blank" rel="noopener"><b>Elie on GitHub ↗</b><span>The source code, documentation and issue tracker of this project.</span></a>
         </div>
 
         <h3>Dynkin diagrams</h3>
@@ -388,7 +404,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   </aside>
 </main>
 <footer class="footer" id="footer">
-  A Rust port of <a href="http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/" target="_blank" rel="noopener">LiE</a> by Marc van Leeuwen, Arjeh Cohen and Bert Lisser, compiled to WebAssembly · scripting by <a href="https://rhai.rs/book/" target="_blank" rel="noopener">Rhai</a><span id="footer-version"></span>
+  A Rust port of <a href="http://wwwmathlabo.univ-poitiers.fr/~maavl/LiE/" target="_blank" rel="noopener">LiE</a> by Marc van Leeuwen, Arjeh Cohen and Bert Lisser, compiled to WebAssembly · scripting by <a href="https://rhai.rs/book/" target="_blank" rel="noopener">Rhai</a><span id="footer-version"></span> · <a href="https://github.com/nhatcher/Elie" target="_blank" rel="noopener">source on GitHub</a>
 </footer>
 
 <script>
@@ -400,6 +416,10 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   const SVGNS = 'http://www.w3.org/2000/svg';
 
   let worker = null, ready = false, busy = null, nextId = 1, timer = null;
+  // Input numbers, as in In[n]:= / Out[n]=; they restart with the session.
+  let cellNo = 0;
+  const inLabel = $('in-label');
+  function updateInLabel() { inLabel.textContent = 'In[' + (cellNo + 1) + ']:='; }
   const queue = [];
   let functions = [], examples = [];
   // Engine state, for scripts and tests: starting | ready | busy | error.
@@ -1035,30 +1055,40 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 
   // ---- transcript ----
   function addCell(src) {
+    const n = ++cellNo;
+    updateInLabel();
     const cell = el('article', 'cell');
     const inp = el('div', 'cell-in');
-    inp.append(el('span', 'prompt', '›'), el('pre', null, src));
+    inp.append(el('span', 'prompt', 'In[' + n + ']:='), el('pre', null, src));
     const out = el('div', 'cell-out');
     const pending = el('div', 'pending', 'waiting…');
-    out.append(pending);
+    out.append(el('span', 'prompt'), pending);
     cell.append(inp, out);
     cellsEl.append(cell);
-    return { cell, out, pending };
+    return { cell, out, pending, n };
+  }
+
+  // One output row: a label (Out[n]= or nothing) and its content.
+  function outRow(c, label, content) {
+    const l = el('span', 'prompt out', label || '');
+    c.out.append(l, content);
+    return [l, content];
   }
 
   function fillCell(c, res) {
     c.out.textContent = '';
-    if (res.output && res.output.length) c.out.append(el('pre', 'printed', res.output.join('\n')));
+    if (res.output && res.output.length) outRow(c, '', el('pre', 'printed', res.output.join('\n')));
     if (!res.ok) {
-      c.out.append(el('div', 'error', res.error));
+      outRow(c, '', el('div', 'error', res.error));
       return;
     }
     const meta = el('div', 'cell-meta');
+    const row = el('div', 'out-row');
     if (res.value) {
       let v;
       try { v = renderValue(res.value); } catch (e) { v = el('pre', 'v-tex', res.text || String(res.value.value)); }
       v.classList.add('value');
-      c.out.append(v);
+      row.append(v);
       meta.append(el('span', 'type', describe(res.value)), el('span', null, '·'));
     } else if (!(res.output && res.output.length)) {
       meta.append(el('span', 'type', 'ok'), el('span', null, '·'));
@@ -1070,9 +1100,8 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       show.title = 'Show the result as LiE prints it';
       let pre = null;
       show.onclick = () => {
-        if (pre) { pre.remove(); pre = null; show.textContent = 'LiE text'; return; }
-        pre = el('pre', 'lie-text', res.text);
-        c.out.append(pre);
+        if (pre) { pre.forEach((e) => e.remove()); pre = null; show.textContent = 'LiE text'; return; }
+        pre = outRow(c, '', el('pre', 'lie-text', res.text));
         show.textContent = 'hide';
       };
       const copy = el('button', 'icon-btn', 'copy');
@@ -1081,7 +1110,8 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       copy.onclick = () => copyText(res.text, copy);
       meta.append(show, copy);
     }
-    c.out.append(meta);
+    row.append(meta);
+    outRow(c, res.value ? 'Out[' + c.n + ']=' : '', row);
   }
 
   function scrollToPrompt() { $('composer').scrollIntoView({ block: 'end' }); }
@@ -1171,6 +1201,8 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     fillCell(busy.c, { ok: false, output: [], error: 'Stopped. The session was restarted, so variables, functions and the default group were cleared.' });
     busy = null;
     queue.splice(0).forEach((j) => fillCell(j.c, { ok: false, output: [], error: 'Not run: the session was restarted.' }));
+    cellNo = 0;
+    updateInLabel();
     startWorker();
   }
   stopBtn.onclick = stop;
@@ -1275,6 +1307,18 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
       list.append(b);
     }
   }
+
+  // Show or hide the reference panel (remembered between visits).
+  const layout = $('layout'), toggleRail = $('toggle-rail');
+  function setRail(visible) {
+    layout.classList.toggle('rail-hidden', !visible);
+    toggleRail.setAttribute('aria-pressed', String(visible));
+    try { localStorage.setItem('lie.rail', visible ? '1' : '0'); } catch (e) {}
+  }
+  let railStored = null;
+  try { railStored = localStorage.getItem('lie.rail'); } catch (e) {}
+  setRail(railStored !== '0');
+  toggleRail.onclick = () => setRail(layout.classList.contains('rail-hidden'));
 
   // Keep the reference rail just below the top bar.
   const topbar = $('topbar');
