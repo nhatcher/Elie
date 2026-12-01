@@ -37,7 +37,7 @@ use crate::entry;
 use crate::error::{invalid, Result};
 use crate::group::Group;
 use crate::integer::Integer;
-use crate::linalg::{lattice_basis, Coordinates, RowSpace};
+use crate::linalg::{lattice_basis, Coordinates, ModRowSpace, RowSpace};
 use crate::matrix::Matrix;
 use crate::rep;
 use crate::sparse::SparseMatrix;
@@ -344,20 +344,34 @@ impl<'a> Builder<'a> {
             }
         }
         // Basis: independent spanning vectors, if they span the lattice.
-        let mut space = RowSpace::new(width);
+        // Independence is found modulo a prime first (fast), over Q if that
+        // misses some.
         let mut chosen = Vec::new();
+        let mut modular = ModRowSpace::new();
         for (c, cand) in cands.iter().enumerate() {
-            if space.rank() == dim {
+            if modular.rank() == dim {
                 break;
             }
-            if space.try_add(&cand.image) {
+            if modular.try_add(&cand.image) {
                 chosen.push(c);
             }
         }
-        if space.rank() != dim {
+        if chosen.len() != dim {
+            let mut space = RowSpace::new(width);
+            chosen.clear();
+            for (c, cand) in cands.iter().enumerate() {
+                if space.rank() == dim {
+                    break;
+                }
+                if space.try_add(&cand.image) {
+                    chosen.push(c);
+                }
+            }
+        }
+        if chosen.len() != dim {
             return invalid(format!(
                 "Internal error: found {} independent vectors of weight {:?}, but its multiplicity is {}.",
-                space.rank(),
+                chosen.len(),
                 mu,
                 dim
             ));
@@ -543,14 +557,35 @@ fn run_checks(rep: &Representation) -> Result<Vec<Check>> {
     }
     check("the h_i have trace 0", ok);
 
-    check("the Casimir acts as the scalar (λ, λ+2ρ)", casimir_is_scalar(rep)?);
+    if rep.dim() <= CASIMIR_FULL_DIM {
+        check("the Casimir acts as the scalar (λ, λ+2ρ)", casimir_is_scalar(rep, None)?);
+    } else {
+        // Large modules: apply the Casimir to two fixed pseudo-random
+        // vectors instead of computing its whole matrix.
+        let n = rep.dim();
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut random = || {
+            (0..n)
+                .map(|_| {
+                    seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                    ((seed >> 33) % 2001) as Entry - 1000
+                })
+                .collect::<Vec<_>>()
+        };
+        let vectors = [random(), random()];
+        check("the Casimir acts as the scalar (λ, λ+2ρ) (on random vectors)", casimir_is_scalar(rep, Some(&vectors))?);
+    }
     Ok(checks)
 }
 
+/// Up to this dimension the whole matrix of the Casimir is computed.
+const CASIMIR_FULL_DIM: usize = 5000;
+
 /// Whether `Σ_k h_k h^k + Σ_{α>0} n_α (e_α f_α + f_α e_α)` (`n_α` the norm
 /// of `α`, so short roots have `(α,α) = 2`) is `(λ, λ+2ρ)` times the
-/// identity. Computed in integers, multiplied by `det Cartan`.
-fn casimir_is_scalar(rep: &Representation) -> Result<bool> {
+/// identity. Computed in integers, multiplied by `det Cartan`. With
+/// `vectors`, only its action on those vectors is compared.
+fn casimir_is_scalar(rep: &Representation, vectors: Option<&[Vec<Entry>]>) -> Result<bool> {
     let g = &rep.group;
     let s = g.ss_rank();
     if s == 0 {
@@ -573,6 +608,28 @@ fn casimir_is_scalar(rep: &Representation) -> Result<bool> {
     let lambda = &rep.highest_weight;
     let lambda_2rho = (0..s).try_fold(0, |a, j| entry::add(a, entry::mul(entry::mul(lambda[j], norms[j])?, two_rho[j])?))?;
     let target = entry::add(form(lambda, lambda)?, entry::mul(d, lambda_2rho)?)?;
+    if let Some(vectors) = vectors {
+        // (Σ_α n_α (e_α f_α + f_α e_α)) x for each x
+        let mut sums: Vec<Vec<Entry>> = vectors.iter().map(|_| vec![0; n]).collect();
+        rep.roots.for_each_root_vector(&rep.e, &rep.f, |k, e, f| {
+            for (x, sum) in vectors.iter().zip(sums.iter_mut()) {
+                let mut t = e.mul_vec(&f.mul_vec(x)?)?;
+                entry::add_to(&mut t, &f.mul_vec(&e.mul_vec(x)?)?)?;
+                entry::add_scaled_to(sum, rep.roots.norm(k), &t)?;
+            }
+            Ok(())
+        })?;
+        for (x, sum) in vectors.iter().zip(&sums) {
+            for (v, w) in rep.weights.iter().enumerate() {
+                // d·(S x)_v + d·(μ,μ) x_v must equal d·(λ, λ+2ρ) x_v
+                let lhs = entry::add(entry::mul(d, sum[v])?, entry::mul(form(w, w)?, x[v])?)?;
+                if lhs != entry::mul(target, x[v])? {
+                    return Ok(false);
+                }
+            }
+        }
+        return Ok(true);
+    }
     // Σ_α n_α (e_α f_α + f_α e_α)
     let mut sum = SparseMatrix::zero(n, n);
     rep.roots.for_each_root_vector(&rep.e, &rep.f, |k, e, f| {
@@ -715,6 +772,20 @@ mod tests {
         assert_eq!(f12.get(2, 0).abs(), 1);
         assert!(r.root_vector(&[1, -1]).is_err());
         assert!(r.e(2).is_err());
+    }
+
+    #[test]
+    fn casimir_on_vectors_agrees() {
+        let r = rep("B3", &[1, 0, 1]);
+        let n = r.dim();
+        let x: Vec<Entry> = (0..n as Entry).map(|i| (i * 7919) % 201 - 100).collect();
+        assert!(casimir_is_scalar(&r, None).unwrap());
+        assert!(casimir_is_scalar(&r, Some(std::slice::from_ref(&x))).unwrap());
+        // A broken module is detected by both.
+        let mut bad = r.clone();
+        bad.e[0] = bad.e[0].scale(2).unwrap();
+        assert!(!casimir_is_scalar(&bad, None).unwrap());
+        assert!(!casimir_is_scalar(&bad, Some(&[x])).unwrap());
     }
 
     #[test]

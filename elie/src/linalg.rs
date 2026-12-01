@@ -110,6 +110,77 @@ impl RowSpace {
     }
 }
 
+/// Row reduction modulo the prime `2^31 - 1`, to find independent vectors
+/// quickly: vectors independent modulo a prime are independent over ℚ (the
+/// converse can fail, rarely; callers fall back to [`RowSpace`]).
+#[derive(Clone, Debug)]
+pub struct ModRowSpace {
+    rows: Vec<(usize, Vec<u64>)>,
+}
+
+const PRIME: u64 = 2_147_483_647;
+
+fn mod_p(x: &Integer) -> u64 {
+    match x.to_i64() {
+        Some(v) => v.rem_euclid(PRIME as i64) as u64,
+        None => x.modulo(&Integer::from(PRIME as i64)).unwrap().to_i64().unwrap() as u64,
+    }
+}
+
+fn inv_mod(a: u64) -> u64 {
+    // a^(p-2) mod p
+    let (mut base, mut exp, mut acc) = (a % PRIME, PRIME - 2, 1u64);
+    while exp > 0 {
+        if exp & 1 == 1 {
+            acc = acc * base % PRIME;
+        }
+        base = base * base % PRIME;
+        exp >>= 1;
+    }
+    acc
+}
+
+impl ModRowSpace {
+    /// An empty row space.
+    pub fn new() -> ModRowSpace {
+        ModRowSpace { rows: Vec::new() }
+    }
+
+    /// Number of kept vectors.
+    pub fn rank(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Add `v` if it is independent (modulo the prime) of the kept vectors.
+    pub fn try_add(&mut self, v: &[Integer]) -> bool {
+        let mut r: Vec<u64> = v.iter().map(mod_p).collect();
+        for (p, row) in &self.rows {
+            let f = r[*p];
+            if f == 0 {
+                continue;
+            }
+            for (x, y) in r.iter_mut().zip(row) {
+                if *y != 0 {
+                    *x = (*x + PRIME - f * y % PRIME) % PRIME;
+                }
+            }
+        }
+        let Some(p) = r.iter().position(|&x| x != 0) else { return false };
+        let inv = inv_mod(r[p]);
+        for x in r.iter_mut() {
+            *x = *x * inv % PRIME;
+        }
+        self.rows.push((p, r));
+        true
+    }
+}
+
+impl Default for ModRowSpace {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Fast integer coordinates with respect to independent integer vectors
 /// `b_1..b_m`, for vectors known to lie in their span: only the pivot
 /// columns are used, through `D·B_P^{-1}` with a common denominator `D`.
@@ -293,6 +364,19 @@ mod tests {
                 assert_eq!(sum, Rational::from(x[col].clone()));
             }
         }
+    }
+
+    #[test]
+    fn modular_independence() {
+        let mut s = ModRowSpace::new();
+        assert!(s.try_add(&v(&[1, 2, 0])));
+        assert!(s.try_add(&v(&[0, 2, 2])));
+        assert!(!s.try_add(&v(&[1, 4, 2])));
+        assert!(s.try_add(&v(&[0, 0, -7])));
+        assert_eq!(s.rank(), 3);
+        // A multiple of the prime is zero modulo it.
+        let mut s = ModRowSpace::new();
+        assert!(!s.try_add(&v(&[2_147_483_647, 0])));
     }
 
     #[test]
