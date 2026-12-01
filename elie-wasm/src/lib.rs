@@ -271,13 +271,13 @@ pub fn functions() -> String {
     .to_string()
 }
 
-/// Example programs, as a JSON array of `{title, description, code}`.
+/// Example programs, as a JSON array of `{title, category, description, code}`.
 #[wasm_bindgen]
 pub fn examples() -> String {
     Json::Arr(
         EXAMPLES
             .iter()
-            .map(|e| Json::obj([("title", Json::str(e.title)), ("description", Json::str(e.description)), ("code", Json::str(e.code))]))
+            .map(|e| Json::obj([("title", Json::str(e.title)), ("category", Json::str(e.category)), ("description", Json::str(e.description)), ("code", Json::str(e.code))]))
             .collect(),
     )
     .to_string()

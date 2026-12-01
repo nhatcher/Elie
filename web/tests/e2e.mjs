@@ -54,13 +54,30 @@ await page.keyboard.press('ArrowUp');
 const recalled = await page.$eval('#code', (e) => e.value);
 check('history', recalled === 'dim([1,0,0])', recalled);
 await page.evaluate(() => { document.getElementById('code').value = ''; });
-// example click
+// Examples: a card opens to show the whole code; Edit puts it in the input, Run runs it.
 await page.click('#tab-examples');
+const exampleCard = async (title) => {
+  const cards = await page.$$('.example');
+  for (const c of cards) if ((await c.$eval('.ex-head .t', (e) => e.textContent)) === title) return c;
+  throw new Error('no example ' + title);
+};
+const card = await exampleCard('Maximal subgroups');
+await (await card.$('.ex-head')).click();
+const opened = await card.evaluate((c) => ({ open: c.classList.contains('open'), code: c.querySelector('.ex-code')?.textContent || '', expanded: c.querySelector('.ex-head').getAttribute('aria-expanded'), others: document.querySelectorAll('.example.open').length }));
+check('example card opens', opened.open && opened.expanded === 'true' && opened.code.includes('branch(') && opened.others === 1, JSON.stringify(opened));
+await card.evaluate((c) => c.querySelector('.ex-actions .btn:not(.btn-run)').click());
+const edited = await page.$eval('#code', (e) => e.value);
+check('example edit in input', edited.startsWith('print(max_sub(E8));') && edited.includes('branch('), edited);
+await page.evaluate(() => { document.getElementById('code').value = ''; });
 const nBefore = await page.evaluate(() => document.querySelectorAll('.cell').length);
-await page.click('.example:nth-child(7)');
+await card.evaluate((c) => c.querySelector('.btn-run').click());
 await page.waitForFunction((n) => document.querySelectorAll('.cell').length === n + 1 && document.querySelectorAll('.cell .pending').length === 0, { timeout: 60000 }, nBefore);
 o = await lastOut();
 check('example run (maximal subgroups)', o.includes('G2F4') && o.includes('polynomial'), o);
+const second = await exampleCard('Plethysm');
+await second.evaluate((c) => c.querySelector('.ex-head').click());
+const openNow = await page.$$eval('.example.open .ex-head .t', (e) => e.map((x) => x.textContent));
+check('one example open at a time', openNow.length === 1 && openNow[0] === 'Plethysm', JSON.stringify(openNow));
 // function search + insert
 await page.click('#tab-functions');
 await page.type('#fn-search', 'plethysm');

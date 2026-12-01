@@ -264,11 +264,23 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
 .fn .sig { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); word-break: break-word; }
 .fn .sig b { color: var(--accent); font-weight: 600; }
 .fn .doc { font-size: 12.5px; color: var(--muted); }
-.example { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
-.example:hover { border-color: var(--accent); }
-.example .t { font-weight: 600; }
-.example .d { font-size: 13px; color: var(--muted); }
-.example pre { margin: 4px 0 0; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 4.6em; overflow: hidden; }
+.example { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; overflow: hidden; }
+.example:hover, .example.open { border-color: var(--accent); }
+.example.open { box-shadow: var(--shadow); }
+.ex-head { width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 12px; display: grid; gap: 3px; }
+.ex-head .t { font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.ex-head .t::after { content: "›"; color: var(--muted); transition: transform .15s; }
+.example.open .ex-head .t::after { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .ex-head .t::after { transition: none; } }
+.ex-head .d { font-size: 13px; color: var(--muted); }
+.ex-head pre { margin: 3px 0 0; font-size: 12px; color: var(--muted); white-space: pre-wrap; max-height: 3.1em; overflow: hidden; }
+.example.open .ex-head pre { display: none; }
+.ex-body { padding: 0 12px 10px; display: grid; gap: 8px; }
+.ex-code { margin: 0; font-size: 12px; line-height: 1.55; background: var(--code-bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+.ex-code .cm { color: var(--muted); font-style: italic; }
+.ex-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.btn-run { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn-run:hover { filter: brightness(1.08); }
 .help h3 { font-family: var(--font-display); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 0; }
 .help p { margin: 0; font-size: 13.5px; }
 .help code { font-size: 12px; background: var(--surface-2); border-radius: 4px; padding: 1px 4px; }
@@ -347,7 +359,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         <div id="fn-list"><p class="note">Loading…</p></div>
       </div>
       <div class="panel" id="panel-examples" role="tabpanel" aria-labelledby="tab-examples" hidden>
-        <p class="note">Click an example to run it.</p>
+        <p class="note">Open an example to see its code, then run it or edit it in the input.</p>
         <div id="example-list" style="display:grid;gap:10px"></div>
       </div>
       <div class="panel help" id="panel-help" role="tabpanel" aria-labelledby="tab-help" hidden>
@@ -1333,16 +1345,80 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
   }
   $('fn-search').addEventListener('input', renderFunctions);
 
+  // Code with its // comments dimmed (outside strings and backquotes).
+  function codeView(code) {
+    const pre = el('pre', 'ex-code');
+    code.split('\n').forEach((line, i) => {
+      if (i) pre.append('\n');
+      let quote = null, cut = -1;
+      for (let k = 0; k < line.length; k++) {
+        const ch = line[k];
+        if (quote) { if (ch === quote && line[k - 1] !== '\\') quote = null; }
+        else if (ch === '"' || ch === '`') quote = ch;
+        else if (ch === '/' && line[k + 1] === '/') { cut = k; break; }
+      }
+      if (cut < 0) { pre.append(line); return; }
+      pre.append(line.slice(0, cut), el('span', 'cm', line.slice(cut)));
+    });
+    return pre;
+  }
+
+  // Examples, by category. A card opens to show the whole program with
+  // buttons to run it or to put it in the input for editing; one card is
+  // open at a time.
   function renderExamples() {
     const list = $('example-list');
     list.textContent = '';
-    for (const ex of examples) {
-      const b = el('button', 'example');
-      b.type = 'button';
-      b.append(el('span', 't', ex.title), el('span', 'd', ex.description), el('pre', null, ex.code));
-      b.onclick = () => { remember(ex.code); submit(ex.code); };
-      list.append(b);
-    }
+    let category = null, open = null;
+    examples.forEach((ex, n) => {
+      if (ex.category !== category) {
+        category = ex.category;
+        list.append(el('h3', 'cat', category));
+      }
+      const card = el('div', 'example');
+      const head = el('button', 'ex-head');
+      head.type = 'button';
+      head.setAttribute('aria-expanded', 'false');
+      head.setAttribute('aria-controls', 'ex-body-' + n);
+      head.append(el('span', 't', ex.title), el('span', 'd', ex.description), el('pre', null, ex.code));
+      const body = el('div', 'ex-body');
+      body.id = 'ex-body-' + n;
+      body.hidden = true;
+      const actions = el('div', 'ex-actions');
+      const run = el('button', 'btn btn-run', '▶ Run');
+      run.type = 'button';
+      run.title = 'Run this example in the console';
+      run.onclick = () => { remember(ex.code); submit(ex.code); };
+      const edit = el('button', 'btn', 'Edit in input');
+      edit.type = 'button';
+      edit.title = 'Put the code in the input line, to change it before running (Enter runs it)';
+      edit.onclick = () => {
+        code.value = ex.code;
+        autosize();
+        code.focus();
+        code.setSelectionRange(code.value.length, code.value.length);
+        $('composer').scrollIntoView({ block: 'nearest' });
+      };
+      const copy = el('button', 'icon-btn', 'copy');
+      copy.type = 'button';
+      copy.onclick = () => copyText(ex.code, copy);
+      actions.append(run, edit, copy);
+      body.append(codeView(ex.code), actions);
+      const setOpen = (on) => {
+        card.classList.toggle('open', on);
+        body.hidden = !on;
+        head.setAttribute('aria-expanded', String(on));
+      };
+      head.onclick = () => {
+        const opening = body.hidden;
+        if (open && open !== setOpen) open(false);
+        setOpen(opening);
+        open = opening ? setOpen : null;
+        if (opening) card.scrollIntoView({ block: 'nearest' });
+      };
+      card.append(head, body);
+      list.append(card);
+    });
   }
 
   // Show or hide the reference panel (remembered between visits).

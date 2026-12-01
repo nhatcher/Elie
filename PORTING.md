@@ -282,9 +282,9 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    native-only dependency creeps in.
 
 6. **Browser test.** `web/tests/e2e.mjs` drives the built page in
-   headless Chrome (Puppeteer). It runs 30 checks: evaluation, In/Out labels, Clebsch–Gordan, persistent
+   headless Chrome (Puppeteer). It runs 33 checks: evaluation, In/Out labels, Clebsch–Gordan, persistent
    variables, the default group, errors, drawn Dynkin diagrams, history,
-   examples, function search, LiE text, the Help links, the representation
+   examples (opening a card, editing, running), function search, LiE text, the Help links, the representation
    card (generators, Dynkin node clicks, views, JSON export, relations in a
    script), hiding the reference panel, the GitHub link, Stop and restart, and
    no horizontal scrolling on phones.

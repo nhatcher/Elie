@@ -3,6 +3,8 @@
 /// An example program.
 pub struct Example {
     pub title: &'static str,
+    /// Heading under which it is listed.
+    pub category: &'static str,
     pub description: &'static str,
     pub code: &'static str,
 }
@@ -10,6 +12,7 @@ pub struct Example {
 pub const EXAMPLES: &[Example] = &[
     Example {
         title: "Dimensions",
+        category: "Basics",
         description: "Weyl's dimension formula for E8 representations.",
         code: "// The adjoint representation of E8 and the smallest non-trivial ones
 print(`dim of adjoint: ${dim(adjoint(E8), E8)}`);
@@ -17,12 +20,14 @@ dim([1,0,0,0,0,0,0,0], E8)",
     },
     Example {
         title: "Tensor products",
+        category: "Basics",
         description: "Decompose a tensor product into irreducibles.",
         code: "// V(1,1) ⊗ V(1,1) for A2 (the adjoint representation squared)
 tensor([1,1], [1,1], A2)",
     },
     Example {
         title: "Characters",
+        category: "Basics",
         description: "Dominant weights with multiplicities, and back.",
         code: "setdefault(G2);
 let ch = dom_char([1,1]);   // Freudenthal's formula
@@ -30,7 +35,33 @@ print(ch);
 decomp(ch)                  // recovers 1X[1,1]",
     },
     Example {
+        title: "Big numbers",
+        category: "Basics",
+        description: "Integers grow without overflowing.",
+        code: "let n = W_order(E8);
+print(`|W(E8)|^5 = ${n ** 5}`);
+dim([5,5,5,5,5,5,5,5], E8)",
+    },
+    Example {
+        title: "Dynkin diagrams",
+        category: "Basics",
+        description: "Every simple type, drawn with LiE's numbering.",
+        code: "// Products of groups are drawn component by component;
+// filled nodes are short roots.
+diagram(A3B3C3D4)",
+    },
+    Example {
+        title: "Root systems",
+        category: "Groups and Weyl groups",
+        description: "Cartan matrices, roots and the centre.",
+        code: "let c = Cartan(E6);
+print(c * i_Cartan(E6));     // 3 times the identity
+print(`E6 has ${n_pos_roots(E6)} positive roots; highest root ${high_root(E6)}`);
+center(E6)",
+    },
+    Example {
         title: "Weyl groups",
+        category: "Groups and Weyl groups",
         description: "Orders, longest elements, orbits.",
         code: "setdefault(F4);
 print(`|W(F4)| = ${W_order()}`);
@@ -39,37 +70,17 @@ print(`the longest element has length ${length(w)}`);
 W_orbit([0,0,0,1])",
     },
     Example {
-        title: "Big numbers",
-        description: "Integers grow without overflowing.",
-        code: "let n = W_order(E8);
-print(`|W(E8)|^5 = ${n ** 5}`);
-dim([5,5,5,5,5,5,5,5], E8)",
-    },
-    Example {
-        title: "Root systems",
-        description: "Cartan matrices, roots and the centre.",
-        code: "let c = Cartan(E6);
-print(c * i_Cartan(E6));     // 3 times the identity
-print(`E6 has ${n_pos_roots(E6)} positive roots; highest root ${high_root(E6)}`);
-center(E6)",
-    },
-    Example {
-        title: "Maximal subgroups",
-        description: "Branching E8 to its maximal subgroup A8.",
-        code: "print(max_sub(E8));
-let m = res_mat(A8, E8);     // restriction matrix from LiE's tables
-branch([0,0,0,0,0,0,0,1], A8, m, E8)",
-    },
-    Example {
-        title: "Plethysm",
-        description: "Symmetric and exterior powers, plethysms.",
-        code: "setdefault(A3);
-print(sym_tensor(2, [1,0,0]));
-print(alt_tensor(2, [1,0,0]));
-plethysm([2,1], [1,0,0])",
+        title: "Centres",
+        category: "Groups and Weyl groups",
+        description: "The centre of the simply connected group.",
+        code: "// Rows [x_1..x_r, n]: the element exp(2πi x/n) of the torus.
+print(center(E6));      // Z/3
+print(center(E8));      // trivial
+center(D4)              // Z/2 × Z/2",
     },
     Example {
         title: "Kazhdan–Lusztig",
+        category: "Groups and Weyl groups",
         description: "KL polynomials and the Bruhat order.",
         code: "setdefault(D4);
 let y = [1,2,1,3,2,1,4,2,1,3,2];
@@ -77,7 +88,61 @@ print(Bruhat_leq([1], y));
 KL_poly([], y)",
     },
     Example {
+        title: "Weight multiplicities",
+        category: "Representations",
+        description: "Freudenthal's formula on E8's 3875.",
+        code: "// Dominant weights of the 3875 of E8 with their multiplicities;
+// each one stands for its whole Weyl group orbit.
+let lambda = [1,0,0,0,0,0,0,0];
+let ch = dom_char(lambda, E8);
+for w in dom_weights(lambda, E8) {
+    print(`${w}: multiplicity ${ch | w}, orbit of ${W_orbit_size(w, E8)}`);
+}
+ch",
+    },
+    Example {
+        title: "Symmetric and exterior squares",
+        category: "Representations",
+        description: "The 7 of G2 squared: 1 + 7 + 14 + 27.",
+        code: "setdefault(G2);
+print(tensor([1,0], [1,0]));     // 7 ⊗ 7
+print(sym_tensor(2, [1,0]));     // Sym²: 1 + 27
+alt_tensor(2, [1,0])             // Λ²: 7 + 14 (the adjoint)",
+    },
+    Example {
+        title: "Plethysm",
+        category: "Representations",
+        description: "Symmetric and exterior powers, plethysms.",
+        code: "setdefault(A3);
+print(sym_tensor(2, [1,0,0]));
+print(alt_tensor(2, [1,0,0]));
+plethysm([2,1], [1,0,0])",
+    },
+    Example {
+        title: "Spinors",
+        category: "Representations",
+        description: "Dimensions of the spin representations of Spin(n).",
+        code: "// The last fundamental weight of B_n, and the last two of D_n.
+for n in 2..=8 {
+    let b = group(`B${n}`);
+    print(`Spin(${2*n+1}): ${dim(id(n, n-1), b)}`);
+}
+for n in 4..=8 {
+    let d = group(`D${n}`);
+    print(`Spin(${2*n}): ${dim(id(n, n-2), d)} + ${dim(id(n, n-1), d)}`);
+}",
+    },
+    Example {
+        title: "Maximal subgroups",
+        category: "Representations",
+        description: "Branching E8 to its maximal subgroup A8.",
+        code: "print(max_sub(E8));
+let m = res_mat(A8, E8);     // restriction matrix from LiE's tables
+branch([0,0,0,0,0,0,0,1], A8, m, E8)",
+    },
+    Example {
         title: "Symmetric groups",
+        category: "Symmetric groups",
         description: "The character table of S4.",
         code: "let parts = partitions(4);
 for lambda in parts {
@@ -87,7 +152,15 @@ for lambda in parts {
 }",
     },
     Example {
+        title: "Littlewood–Richardson",
+        category: "Symmetric groups",
+        description: "Products of Schur functions.",
+        code: "// s_(2,1) · s_(2,1) as a sum of Schur functions
+LR_tensor([2,1], [2,1])",
+    },
+    Example {
         title: "Matrices of a representation",
+        category: "Matrices",
         description: "Spin 1 of so(3) = sl(2), as integer matrices.",
         code: "// The 3-dimensional representation of A1 (highest weight [2]).
 // Click the generators or the Dynkin node; try the other views.
@@ -97,12 +170,14 @@ V",
     },
     Example {
         title: "A weight of multiplicity two",
+        category: "Matrices",
         description: "The adjoint representation of A2.",
         code: "// Weight [0,0] has two basis vectors; see the Basis view.
 rep_matrices([1,1], A2)",
     },
     Example {
         title: "G2 in seven dimensions",
+        category: "Matrices",
         description: "The smallest representation of G2, and a root vector.",
         code: "let V = rep_matrices([1,0], G2);
 // e for the highest root 3α1+2α2, built as commutators of the e_i
@@ -110,7 +185,33 @@ print(root_matrix(V, [3,2]));
 V",
     },
     Example {
+        title: "Root vectors",
+        category: "Matrices",
+        description: "Every positive root of SU(4) as a matrix.",
+        code: "// In the 4 of SU(4) each root vector is ±1 in one place.
+let V = rep_matrices([1,0,0], A3);
+for a in pos_roots(A3) {
+    print(`${a}: ${entries(V, a)}`);   // [row, column, value]
+}
+V",
+    },
+    Example {
+        title: "Serre relations by hand",
+        category: "Matrices",
+        description: "Commutators of G2 matrices in a script.",
+        code: "let V = rep_matrices([1,0], G2);
+fn ad(x, y) { x * y - y * x }
+let e1 = e(V, 1);
+let e2 = e(V, 2);
+// <α2, α1∨> = -3, so (ad e1)^4 e2 = 0 but (ad e1)^3 e2 ≠ 0:
+print(ad(e1, ad(e1, ad(e1, ad(e1, e2)))) == zero(7, 7));
+// it is the root vector of 3α1 + α2, up to sign
+let x = ad(e1, ad(e1, ad(e1, e2)));
+x == 6 * root_matrix(V, [3,1]) || x == -6 * root_matrix(V, [3,1])",
+    },
+    Example {
         title: "E8 matrices",
+        category: "Matrices",
         description: "The adjoint representation of E8: 248×248 integer matrices.",
         code: "let V = rep_matrices([0,0,0,0,0,0,0,1], E8);
 print(checks(V));
@@ -118,13 +219,23 @@ V",
     },
     Example {
         title: "Clebsch–Gordan for SU(2)",
+        category: "Clebsch–Gordan",
         description: "Spin ½ ⊗ spin 1, Condon–Shortley conventions.",
         code: "// Arguments are twice the spins: 2j1 = 1, 2j2 = 2.
 print(cg_su2(1,1, 2,0, 3,1));     // <1/2 1/2; 1 0 | 3/2 1/2>
 cg_su2_table(1, 2)",
     },
     Example {
+        title: "Coupling two spins 1",
+        category: "Clebsch–Gordan",
+        description: "1 ⊗ 1 = 2 ⊕ 1 ⊕ 0.",
+        code: "// Arguments are twice the spins.
+print(tensor([2], [2], A1));
+cg_su2_table(2, 2)",
+    },
+    Example {
         title: "Clebsch–Gordan for SU(3)",
+        category: "Clebsch–Gordan",
         description: "The octet inside 3 ⊗ 3̄, as an integer matrix.",
         code: "let V = rep_matrices([1,0], A2);   // 3
 let W = rep_matrices([0,1], A2);   // 3̄
@@ -138,6 +249,7 @@ P",
     },
     Example {
         title: "Your own functions",
+        category: "Programming",
         description: "Rhai functions using LiE built-ins.",
         code: "// Dimensions of the fundamental representations of a group
 fn fundamental_dims(g) {
