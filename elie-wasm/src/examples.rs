@@ -372,6 +372,72 @@ for i in 0..rings.len() {
 p",
     },
     Example {
+        title: "The Eightfold Way",
+        category: "Plots",
+        description: "Baryon octet and decuplet, with ladder arrows from the actual matrices.",
+        code: "// The Eightfold Way: the baryon octet and decuplet as representations of
+// SU(3) (A2), with highest weights [1,1] and [3,0]. A weight [a,b] has
+// isospin I3 = a/2 and hypercharge Y = (a+2b)/3. The arrows are the
+// non-zero entries of the actual ladder matrices of rep_matrices:
+// I+ = e1, U+ = e2 and V+ = the root vector of α1+α2.
+
+// Position of a weight in the (I3, Y) plane, scaled so that the
+// multiplets are regular hexagons and triangles.
+fn place(w, dx) { [w[0] / 2.0 + dx, (w[0] + 2 * w[1]) / 3.0 * sqrt(3.0) / 2.0] }
+
+// Draw one multiplet: its weights, particle names, multiplicity rings and
+// ladder arrows. Called as p.multiplet(...), so it can add to the plot.
+fn multiplet(lambda, names, dx, caption) {
+    let V = rep_matrices(lambda, A2);
+    let W = weights(V);
+    // particles: one point per weight, named by (2 I3, 3 Y)
+    let seen = #{};
+    let pts = [];
+    let labels = [];
+    let hovers = [];
+    for w in W {
+        let key = `${w[0]},${w[0] + 2 * w[1]}`;
+        if key in seen { seen[key] += 1; continue; }
+        seen[key] = 1;
+        pts.push(place(w, dx));
+        labels.push(names[key]);
+        hovers.push(`${names[key]}: weight ${w}, I3 = ${w[0]}/2, Y = ${w[0] + 2 * w[1]}/3`);
+    }
+    // a ring around weights of multiplicity 2 (Σ0 and Λ share one)
+    for w in W {
+        let key = `${w[0]},${w[0] + 2 * w[1]}`;
+        if seen[key] > 1 { let q = place(w, dx); this.circle(q[0], q[1], 0.16, #{ color: 5, width: 1.5 }); seen[key] = 0; }
+    }
+    // ladder arrows from the matrices: entry [r, c, x] means e v_c has a v_r part
+    let ladders = [[entries(V, \"e1\"), 1, \"I₊ = e₁\"], [entries(V, \"e2\"), 2, \"U₊ = e₂\"], [entries(V, [1,1]), 3, \"V₊ = e(α₁+α₂)\"]];
+    for l in ladders {
+        let arrows = [];
+        let done = #{};
+        for t in l[0] {
+            let a = place(W[t[1]], dx);
+            let b = place(W[t[0]], dx);
+            let key = `${a},${b}`;
+            if key in done { continue; }
+            done[key] = true;
+            let ux = b[0] - a[0];
+            let uy = b[1] - a[1];
+            arrows.push([a[0] + 0.2 * ux, a[1] + 0.2 * uy, b[0] - 0.2 * ux, b[1] - 0.2 * uy]);
+        }
+        this.arrows(arrows, if dx == 0.0 { #{ color: l[1], width: 1.6, name: l[2] } } else { #{ color: l[1], width: 1.6 } });
+    }
+    this.points(pts, #{ color: 8, size: 5, labels: labels, hovers: hovers });
+    this.text(dx, -2.15, caption, #{ size: 13 });
+}
+
+let octet = #{ \"-1,3\": \"n\", \"1,3\": \"p\", \"-2,0\": \"Σ⁻\", \"0,0\": \"Σ⁰ Λ\", \"2,0\": \"Σ⁺\", \"-1,-3\": \"Ξ⁻\", \"1,-3\": \"Ξ⁰\" };
+let decuplet = #{ \"-3,3\": \"Δ⁻\", \"-1,3\": \"Δ⁰\", \"1,3\": \"Δ⁺\", \"3,3\": \"Δ⁺⁺\", \"-2,0\": \"Σ*⁻\", \"0,0\": \"Σ*⁰\", \"2,0\": \"Σ*⁺\",
+                  \"-1,-3\": \"Ξ*⁻\", \"1,-3\": \"Ξ*⁰\", \"0,-6\": \"Ω⁻\" };
+let p = plot(\"The Eightfold Way: baryons as SU(3) representations\");
+p.multiplet([1,1], octet, 0.0, \"octet [1,1], spin ½\");
+p.multiplet([3,0], decuplet, 4.2, \"decuplet [3,0], spin 3/2\");
+p",
+    },
+    Example {
         title: "The roots of G2",
         category: "Plots",
         description: "A root system drawn from LiE's inner products.",

@@ -17,7 +17,9 @@ Scripts can also draw. The example *E8 in its Coxeter plane* computes the
 famous picture of E8 from scratch: its 240 roots, projected onto the plane
 where the Coxeter element is a rotation by 2π/30, with the 6720 edges of
 the Gosset polytope. It runs in about a quarter of a second in the
-browser.
+browser. *The Eightfold Way* draws the baryon octet and decuplet as
+representations of SU(3), with the isospin and U/V-spin ladder arrows read
+off the actual matrices of `rep_matrices`.
 
 ## The name
 

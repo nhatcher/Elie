@@ -198,6 +198,17 @@ const e8 = await page.evaluate(() => {
   const dots = [...c.querySelectorAll('path.plot-dot')].map((p) => (p.getAttribute('d').match(/M/g) || []).length);
   return { title: c.querySelector('.plot-title')?.textContent || c.innerText.slice(0, 200), rings: dots.length, sizes: [...new Set(dots)] };
 });
+const nEight = await page.evaluate(() => document.querySelectorAll('.cell').length);
+await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.example')].find((x) => x.querySelector('.t').textContent === 'The Eightfold Way');
+  c.querySelector('.btn-run').click();
+});
+await page.waitForFunction((n) => document.querySelectorAll('.cell').length === n + 1 && !document.querySelector('.cell .pending'), { timeout: 60000 }, nEight);
+const eight = await page.evaluate(() => {
+  const c = [...document.querySelectorAll('.cell')].pop();
+  return { labels: [...c.querySelectorAll('.plot-label')].map((t) => t.textContent), legend: c.querySelectorAll('.plot-key').length };
+});
+check('The Eightfold Way', eight.labels.length === 17 && eight.labels.includes('Ω⁻') && eight.labels.includes('Σ⁰ Λ') && eight.legend === 3, JSON.stringify(eight));
 check('E8 in its Coxeter plane', e8.title.includes('240 roots, 6720 edges') && e8.rings === 8 && e8.sizes.length === 1 && e8.sizes[0] === 30, JSON.stringify(e8));
 
 // Stop a long computation
