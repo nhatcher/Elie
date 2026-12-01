@@ -117,6 +117,26 @@ print(checks(V));
 V",
     },
     Example {
+        title: "Clebsch–Gordan for SU(2)",
+        description: "Spin ½ ⊗ spin 1, Condon–Shortley conventions.",
+        code: "// Arguments are twice the spins: 2j1 = 1, 2j2 = 2.
+print(cg_su2(1,1, 2,0, 3,1));     // <1/2 1/2; 1 0 | 3/2 1/2>
+cg_su2_table(1, 2)",
+    },
+    Example {
+        title: "Clebsch–Gordan for SU(3)",
+        description: "The octet inside 3 ⊗ 3̄, as an integer matrix.",
+        code: "let V = rep_matrices([1,0], A2);   // 3
+let W = rep_matrices([0,1], A2);   // 3̄
+print(tensor([1,0], [0,1], A2));   // 8 + 1
+// Column k: the k-th basis vector of rep_matrices([1,1], A2) in the basis
+// v_a ⊗ w_b (row a*3 + b). It commutes with the generators:
+let P = clebsch_gordan(V, W, [1,1]);
+let E = kron(e(V,1), id(3)) + kron(id(3), e(W,1));
+print(E * P == P * e(rep_matrices([1,1], A2), 1));
+P",
+    },
+    Example {
         title: "Your own functions",
         description: "Rhai functions using LiE built-ins.",
         code: "// Dimensions of the fundamental representations of a group

@@ -282,7 +282,7 @@ Messages follow LiE's where sensible, so the interpreter can reuse them.
    native-only dependency creeps in.
 
 6. **Browser test.** `web/tests/e2e.mjs` drives the built page in
-   headless Chrome (Puppeteer). It runs 28 checks: evaluation, In/Out labels, persistent
+   headless Chrome (Puppeteer). It runs 30 checks: evaluation, In/Out labels, Clebsch–Gordan, persistent
    variables, the default group, errors, drawn Dynkin diagrams, history,
    examples, function search, LiE text, the Help links, the representation
    card (generators, Dynkin node clicks, views, JSON export, relations in a
@@ -623,7 +623,29 @@ browser, `rep_matrices` accepts dimensions up to 50 000. Results reach the
 page without their matrices: the worker keeps the last 12 representations
 and sends one generator at a time (sparse) when the card asks for it.
 
-### 9.5 Front ends
+### 9.5 Clebsch–Gordan coefficients
+
+`elie/src/clebsch.rs`.
+- **Highest weight vectors.** The highest weight vectors of weight `ν` in
+  `V⊗W` are the null space of all the `e_i` on that weight space. They are
+  computed exactly (`linalg::kernel`); their number is the multiplicity
+  given by `tensor`.
+- **Embeddings.** From each one the embedding `Φ: V(ν) → V⊗W` is built by
+  applying to it the divided powers that build each basis vector of
+  `V(ν)`, through `Δ(f^(k)) = Σ f^(a) ⊗ f^(k−a)`. A basis vector without a
+  provenance is found by solving for its images under the `e_i` instead.
+  Every `Φ` is checked to commute with all `e_i` and `f_i`.
+- **Sparse throughout.** The tensor product is never written as a matrix:
+  generators act on sparse vectors.
+- **SU(2).** The coefficients use the invariant form of each `A1` module:
+  `⟨v_k, v_k⟩` comes from `e v_k = α v_{k−1}`, `f v_{k−1} = β v_k`. With
+  it, `e`, `f`, `h` become `J₊`, `J₋`, `2J_z` with Condon–Shortley signs.
+  `Φ(v_k)/‖Φ(v_k)‖` is then `|J M⟩`, once `Φ` has the sign that makes
+  `⟨j₁ j₁ j₂ (J−j₁)|J J⟩` positive. The results are compared with Racah's
+  closed formula for every `2j₁ ≤ 6`, `2j₂ ≤ 5` (more than 500
+  coefficients).
+
+### 9.6 Front ends
 
 The `rep` type (`Value::Rep`, Rhai type `Rep`) comes with these functions:
 `rep_matrices`, `e`, `f`, `h`, `root_matrix`, `entries`, `weights`,

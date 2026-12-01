@@ -136,6 +136,41 @@ generator with its chip or by clicking a node of the Dynkin diagram, and
 switch between the Matrix, Action, Pattern and Basis views. All the matrices
 can be exported as JSON, Python/NumPy, Mathematica or LiE text.
 
+## Clebsch–Gordan coefficients
+
+`tensor(λ, μ, g)` gives the irreducible summands of a tensor product.
+These functions give the summands themselves:
+
+| Function | Result |
+|---|---|
+| `clebsch_gordan(V, W, ν)` | the embedding of `V(ν)` into `V⊗W` (`V`, `W` from `rep_matrices`): a `dim V·dim W × dim V(ν)` integer matrix whose column `k` is basis vector `k` of `rep_matrices(ν, g)`, in the basis `v_a ⊗ w_b` (row `a·dim W + b`) |
+| `clebsch_gordan(V, W, ν, k)` | the same for the `k`-th copy when `V(ν)` occurs more than once |
+| `highest_weight_vectors(V, W, ν)` | one highest weight vector of weight `ν` per copy, as rows |
+| `cg_su2(2j₁, 2m₁, 2j₂, 2m₂, 2J, 2M)` | `⟨j₁m₁ j₂m₂ | JM⟩` for SU(2) with the Condon–Shortley conventions, as text such as `-√(1/3)`; arguments are **twice** the spins |
+| `cg_su2_value(…)` | the same as `[sign, p, q]`, meaning sign·√(p/q) |
+| `cg_su2_table(2j₁, 2j₂)` | every `|J M⟩` written in terms of `|j₁ m₁⟩|j₂ m₂⟩` |
+| `kron(a, b)`, `kernel(m)` | Kronecker product; exact null space `{x : m x = 0}` as rows |
+
+```rust
+cg_su2(1,1, 2,0, 3,1)              // ⟨½ ½; 1 0 | 3/2 ½⟩ = √(2/3)
+let V = rep_matrices([1,0], A2);   // 3 of SU(3)
+let W = rep_matrices([0,1], A2);   // 3̄
+let P = clebsch_gordan(V, W, [1,1]);   // the octet in 3 ⊗ 3̄
+let E = kron(e(V,1), id(3)) + kron(id(3), e(W,1));
+E * P == P * e(rep_matrices([1,1], A2), 1)    // true
+```
+
+- **Normalisation.** `clebsch_gordan` works in the integral bases of
+  `rep_matrices`, so its entries are integers, not the coefficients of
+  physics tables; those need orthonormal bases and square roots. The SU(2)
+  functions use orthonormal bases and give the standard values. They are
+  checked against Racah's formula. For other groups, conventions for
+  orthonormal coefficients vary and are not provided.
+- **Several copies.** When `V(ν)` occurs more than once, the copies are not
+  canonical: they come from a basis of highest weight vectors in echelon
+  form, in the order of the basis `v_a ⊗ w_b`.
+- Every embedding is checked to commute with all generators.
+
 ## From LiE programs to Rhai
 
 | LiE | Rhai |

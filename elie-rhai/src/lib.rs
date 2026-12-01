@@ -588,6 +588,35 @@ mod tests {
     }
 
     #[test]
+    fn clebsch_gordan() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "kron([[1,2],[0,-1]], [[0,3,1]])"), "[[0,3,1,0, 6, 2]\n,[0,0,0,0,-3,-1]\n]");
+        assert_eq!(ev(&mut l, "kernel([[1,2,-1],[2,4,-2]])"), "[[-2,1,0]\n,[ 1,0,1]\n]");
+        assert_eq!(ev(&mut l, "n_rows(kernel([[1,0],[0,1]]))"), "0");
+        // 3 ⊗ 3̄ = 8 + 1 for SU(3): the embedding of the octet commutes with the generators.
+        let script = "let V = rep_matrices([1,0], A2); let W = rep_matrices([0,1], A2); let N = rep_matrices([1,1], A2);
+            let P = clebsch_gordan(V, W, [1,1]);
+            let ok = true;
+            for i in 1..=2 {
+                let E = kron(e(V,i), id(3)) + kron(id(3), e(W,i));
+                let F = kron(f(V,i), id(3)) + kron(id(3), f(W,i));
+                ok = ok && E * P == P * e(N,i) && F * P == P * f(N,i);
+            }
+            ok";
+        assert_eq!(ev(&mut l, script), "true");
+        assert_eq!(ev(&mut l, "n_rows(highest_weight_vectors(V, W, [0,0]))"), "1");
+        // 8 ⊗ 8 contains the octet twice.
+        assert!(ev(&mut l, "clebsch_gordan(N, N, [1,1])").contains("occurs 2 times"));
+        assert_eq!(ev(&mut l, "n_cols(clebsch_gordan(N, N, [1,1], 2))"), "8");
+        assert!(ev(&mut l, "clebsch_gordan(V, W, [2,2])").contains("does not occur"));
+        // SU(2) in the physics normalisation.
+        assert_eq!(ev(&mut l, "cg_su2(1,1, 1,-1, 0,0)"), "√(1/2)");
+        assert_eq!(ev(&mut l, "cg_su2(1,-1, 1,1, 0,0)"), "-√(1/2)");
+        assert_eq!(ev(&mut l, "cg_su2_value(1,-1, 2,0, 1,-1)"), "[-1,1,3]");
+        assert!(ev(&mut l, "cg_su2_table(1, 2)").contains("|3/2, 1/2⟩ = √(2/3) |1/2, 1/2⟩|1, 0⟩ + √(1/3) |1/2, -1/2⟩|1, 1⟩"));
+    }
+
+    #[test]
     fn basics() {
         let mut l = LieEngine::new();
         assert_eq!(ev(&mut l, "dim([1,0,0,0,0,0,0,0], E8)"), "3875");

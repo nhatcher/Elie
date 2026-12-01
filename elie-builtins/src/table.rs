@@ -12,7 +12,7 @@
 use crate::registry::{Builtin, Registry, Session};
 use crate::value::{Type, Value};
 use elie::representation::Representation;
-use elie::{coxeter, entry, ordering, rep, subgroups, symmetric, weyl, Entry, Group, Integer, LieError, Matrix, Order, Poly, Result, SparseMatrix};
+use elie::{clebsch, coxeter, entry, ordering, rep, subgroups, symmetric, weyl, Entry, Group, Integer, LieError, Matrix, Order, Poly, Result, SparseMatrix};
 
 use Type::{Grp as G, Int as I, Mat as M, Pol as P, Rep as R, Tex as T, Vec as V, Void as N};
 
@@ -81,6 +81,7 @@ pub(crate) fn register_all(r: &mut Registry) {
     weyl_groups(r);
     representations(r);
     representation_matrices(r);
+    clebsch_gordan_functions(r);
     symmetric_groups(r);
     subgroup_functions(r);
     session(r);
@@ -505,6 +506,102 @@ fn representation_matrices(r: &mut Registry) {
     });
     add!(r, "==", [R, R] -> I, false, "Equality (same group and highest weight).", |_s, a| boolean(a[0] == a[1]));
     add!(r, "!=", [R, R] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+}
+
+/// Largest number of entries of a dense matrix built by `kron` and the
+/// Clebsch–Gordan functions.
+pub const MAX_DENSE_ENTRIES: usize = 4_000_000;
+
+fn check_entries(rows: usize, cols: usize, what: &str) -> Result<()> {
+    if rows.saturating_mul(cols) > MAX_DENSE_ENTRIES {
+        return Err(LieError::InvalidArgument(format!("{what} would be a {rows}x{cols} matrix; the limit is {MAX_DENSE_ENTRIES} entries.")));
+    }
+    Ok(())
+}
+
+/// The irreducible representation with highest weight `nu` of the group of
+/// `v`, within the size limit.
+fn target(v: &Representation, nu: &[Entry]) -> Result<Representation> {
+    let g = v.group();
+    g.check_weight(nu)?;
+    g.check_dominant(nu)?;
+    if rep::dim(g, nu)? > Integer::from(MAX_REP_DIM) {
+        return Err(LieError::InvalidArgument(format!("V{} has dimension above {MAX_REP_DIM}.", elie::matrix::vec_to_string(nu))));
+    }
+    Representation::new(g, nu)
+}
+
+fn cg_copy(v: &Representation, w: &Representation, nu: &[Entry], copy: Option<Entry>) -> Result<Matrix> {
+    let t = target(v, nu)?;
+    check_entries(v.dim() * w.dim(), t.dim(), "The embedding")?;
+    let mut phis = clebsch::clebsch_gordan(v, w, &t)?;
+    let m = phis.len();
+    let k = match (copy, m) {
+        (_, 0) => return Err(LieError::InvalidArgument(format!("V{} does not occur in the tensor product.", elie::matrix::vec_to_string(nu)))),
+        (None, 1) => 0,
+        (None, _) => return Err(LieError::InvalidArgument(format!("V{} occurs {m} times; choose a copy with clebsch_gordan(V, W, nu, k), k = 1..{m}.", elie::matrix::vec_to_string(nu)))),
+        (Some(k), _) => generator(k, m).map_err(|_| LieError::InvalidArgument(format!("Copy {k} out of range 1..{m}.")))?,
+    };
+    Ok(phis.swap_remove(k).to_dense())
+}
+
+fn su2_args(a: &[Value]) -> Result<Vec<Entry>> {
+    a.iter().map(Value::as_entry).collect()
+}
+
+fn clebsch_gordan_functions(r: &mut Registry) {
+    r.set_category("Clebsch–Gordan");
+    add!(r, "kron", [M, M] -> M, false, "Kronecker (tensor) product of matrices.", |_s, a| {
+        let (x, y) = (a[0].as_mat(), a[1].as_mat());
+        check_entries(x.rows() * y.rows(), x.cols() * y.cols(), "The Kronecker product")?;
+        SparseMatrix::from_dense(x).kron(&SparseMatrix::from_dense(y))?.to_dense()
+    });
+    add!(r, "kernel", [M] -> M, false, "Basis of the null space {x : m x = 0}, as rows (primitive integer vectors).", |_s, a| {
+        let m = a[0].as_mat();
+        let rows: Vec<Vec<Integer>> = m.iter_rows().map(|r| r.iter().map(|&x| Integer::from(x)).collect()).collect();
+        let k = elie::linalg::kernel(&rows, m.cols());
+        let rows = k.iter().map(|v| v.iter().map(Integer::to_entry).collect::<Result<Vec<_>>>()).collect::<Result<Vec<_>>>()?;
+        Matrix::from_rows_with_cols(m.cols(), &rows)?
+    });
+    add!(r, "highest_weight_vectors", [R, R, V] -> M, false, "Highest weight vectors of weight nu in V⊗W, one row per copy of V(nu) (basis v_a⊗w_b at a*dim(W)+b).", |_s, a| {
+        let (v, w) = (a[0].as_rep(), a[1].as_rep());
+        let hws = clebsch::highest_weight_vectors(v, w, a[2].as_vec())?;
+        let n = v.dim() * w.dim();
+        check_entries(hws.len(), n, "The result")?;
+        let rows: Vec<Vec<Entry>> = hws
+            .iter()
+            .map(|h| {
+                let mut row = vec![0; n];
+                for &(i, x) in h {
+                    row[i] = x;
+                }
+                row
+            })
+            .collect();
+        Matrix::from_rows_with_cols(n, &rows)?
+    });
+    add!(r, "clebsch_gordan", [R, R, V] -> M, false, "Embedding of V(nu) into V⊗W: column k is the image of basis vector k of rep_matrices(nu).", |_s, a| {
+        cg_copy(a[0].as_rep(), a[1].as_rep(), a[2].as_vec(), None)?
+    });
+    add!(r, "clebsch_gordan", [R, R, V, I] -> M, false, "Embedding of the k-th copy (k = 1..multiplicity) of V(nu) into V⊗W.", |_s, a| {
+        cg_copy(a[0].as_rep(), a[1].as_rep(), a[2].as_vec(), Some(a[3].as_entry()?))?
+    });
+    add!(r, "cg_su2", [I, I, I, I, I, I] -> T, false, "<j1 m1 j2 m2|J M> for SU(2), Condon–Shortley; arguments are 2j1, 2m1, 2j2, 2m2, 2J, 2M.", |_s, a| {
+        let x = su2_args(a)?;
+        clebsch::su2::format(&clebsch::su2::coefficient(x[0], x[1], x[2], x[3], x[4], x[5])?)
+    });
+    add!(r, "cg_su2_value", [I, I, I, I, I, I] -> V, false, "The same coefficient as [sign, p, q], meaning sign·√(p/q).", |_s, a| {
+        let x = su2_args(a)?;
+        let c = clebsch::su2::coefficient(x[0], x[1], x[2], x[3], x[4], x[5])?;
+        vec![c.sign as Entry, c.square.numer().to_entry()?, c.square.denom().to_entry()?]
+    });
+    add!(r, "cg_su2_table", [I, I] -> T, false, "All |J M> in terms of |j1 m1>|j2 m2> for SU(2); arguments are 2j1, 2j2.", |_s, a| {
+        let (j1, j2) = (a[0].as_entry()?, a[1].as_entry()?);
+        if !(0..=40).contains(&j1) || !(0..=40).contains(&j2) {
+            return Err(LieError::InvalidArgument("Use 0 <= 2j <= 40.".into()));
+        }
+        clebsch::su2::table(j1, j2)?
+    });
 }
 
 fn session(r: &mut Registry) {

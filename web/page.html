@@ -376,6 +376,9 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         <h3>Matrices of representations</h3>
         <p><code>rep_matrices([1,1], A2)</code> builds the integer matrices of an irreducible representation. In its card, pick a generator with the chips or by clicking a node of the Dynkin diagram (e, then f, then h), switch views, and export everything as JSON, Python, Mathematica or LiE text. In code: <code>V.e(1)</code>, <code>V.f(1)</code>, <code>V.h(1)</code>, <code>root_matrix(V, [1,1])</code>, <code>weights(V)</code>, <code>basis(V)</code>, <code>checks(V)</code>. Generators are numbered like the Dynkin nodes; matrices act on column vectors.</p>
 
+        <h3>Clebsch–Gordan coefficients</h3>
+        <p><code>clebsch_gordan(V, W, [1,1])</code> embeds <code>V(ν)</code> into <code>V⊗W</code> as an integer matrix (rows: <code>v_a⊗w_b</code> at <code>a·dim W + b</code>; columns: the basis of <code>rep_matrices(ν)</code>). For SU(2) with the usual normalisation, <code>cg_su2(2j1,2m1, 2j2,2m2, 2J,2M)</code> and <code>cg_su2_table(2j1, 2j2)</code> take <em>twice</em> the spins. <code>kron</code> and <code>kernel</code> are available too.</p>
+
         <h3>Coming from LiE</h3>
         <p class="note">The functions are the same; the language around them is Rhai.</p>
         <table class="syntax">

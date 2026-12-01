@@ -139,6 +139,10 @@ try { parsed = JSON.parse(exported); } catch (e) { /* reported below */ }
 check('export as JSON', parsed && parsed.dim === 8 && Object.keys(parsed.generators).length === 6 && parsed.weights.length === 8, exported.slice(0, 200));
 o = await run('let V = rep_matrices([1,0], G2); V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)');
 check('relations in a script', o.includes('true'), o);
+o = await run('cg_su2_table(1, 2)');
+check('Clebsch-Gordan table (SU(2))', o.includes('|3/2, 1/2⟩ = √(2/3) |1/2, 1/2⟩|1, 0⟩ + √(1/3) |1/2, -1/2⟩|1, 1⟩'), o);
+o = await run('n_cols(clebsch_gordan(rep_matrices([1,0], A2), rep_matrices([0,1], A2), [1,1]))');
+check('Clebsch-Gordan embedding (SU(3))', o.includes('8'), o);
 await page.screenshot({ path: out + '/representation.png' });
 
 // Stop a long computation
