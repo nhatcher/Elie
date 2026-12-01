@@ -33,6 +33,15 @@ onmessage = (ev) => {
     }
     result.ms = performance.now() - t0;
     postMessage({ type: 'result', id: msg.id, result });
+  } else if (msg.type === 'rep_generator') {
+    // One matrix of a displayed representation, fetched on demand.
+    let data = null, error = null;
+    try {
+      data = JSON.parse(session.rep_generator(msg.rep, msg.name));
+    } catch (e) {
+      error = String(e && e.message ? e.message : e);
+    }
+    postMessage({ type: 'rep_generator', id: msg.id, data, error });
   } else if (msg.type === 'set_default') {
     let error = null;
     try {

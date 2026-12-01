@@ -388,7 +388,7 @@ fn subgroup_functions(r: &mut Registry) {
 }
 
 /// Largest dimension for which `rep_matrices` builds a representation.
-pub const MAX_REP_DIM: usize = 30_000;
+pub const MAX_REP_DIM: usize = 50_000;
 /// Largest dimension for which single matrices are returned densely.
 pub const MAX_DENSE_DIM: usize = 2_000;
 
@@ -410,8 +410,9 @@ fn generator(i: Entry, n: usize) -> Result<usize> {
     Ok(i as usize - 1)
 }
 
-/// The generator named like "e1", "f2", "h3".
-fn named_generator(rep: &Representation, name: &str) -> Result<SparseMatrix> {
+/// The generator of a representation named like "e1", "f2", "h3"
+/// (1-based, like the Dynkin nodes).
+pub fn named_generator(rep: &Representation, name: &str) -> Result<SparseMatrix> {
     let bad = || LieError::InvalidArgument(format!("Unknown generator {name:?}: use e1, f1, h1, ...."));
     let (kind, num) = name.trim().split_at_checked(1).ok_or_else(bad)?;
     let i: Entry = num.parse().map_err(|_| bad())?;

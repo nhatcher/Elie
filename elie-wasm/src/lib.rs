@@ -7,8 +7,10 @@
 mod examples;
 mod json;
 
+use elie::representation::Representation;
+use elie_builtins::{named_generator, print, Value};
 use json::Json;
-use elie_builtins::{print, Value};
+use std::sync::Arc;
 use elie_rhai::{display, to_value, LieEngine};
 use wasm_bindgen::prelude::*;
 
@@ -19,12 +21,59 @@ pub use examples::EXAMPLES;
 #[wasm_bindgen]
 pub struct Session {
     engine: LieEngine,
+    /// Recently displayed representations, so that the page can ask for
+    /// their matrices one at a time (`rep_generator`).
+    reps: Vec<(u32, Arc<Representation>)>,
+    next_rep: u32,
 }
+
+/// How many displayed representations the session keeps.
+const KEPT_REPS: usize = 12;
 
 impl Default for Session {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// JSON description of a representation: everything but the matrices,
+/// which are fetched with [`Session::rep_generator`].
+fn rep_json(id: u32, r: &Representation) -> Json {
+    let g = r.group();
+    let spaces = r
+        .weight_spaces()
+        .iter()
+        .map(|s| {
+            Json::obj([
+                ("w", Json::ints(&s.weight)),
+                ("offset", Json::Num(s.offset as i64)),
+                ("dim", Json::Num(s.dim as i64)),
+                ("depth", Json::Num(s.depth as i64)),
+            ])
+        })
+        .collect();
+    // [generator (1-based), power, from] or null.
+    let provenance = (0..r.dim())
+        .map(|v| match r.provenance(v) {
+            Some(p) => Json::Arr(vec![Json::Num(p.generator as i64 + 1), Json::Num(p.power as i64), Json::Num(p.from as i64)]),
+            None => Json::Null,
+        })
+        .collect();
+    let checks = r.checks().iter().map(|c| Json::obj([("name", Json::str(&c.name)), ("passed", Json::Bool(c.passed))])).collect();
+    Json::obj([
+        ("kind", Json::str("rep")),
+        ("id", Json::Num(id as i64)),
+        ("group", Json::str(g.to_string())),
+        ("components", components_json(g)),
+        ("torus", Json::Num(g.toral_dim() as i64)),
+        ("ss_rank", Json::Num(g.ss_rank() as i64)),
+        ("rank", Json::Num(g.rank() as i64)),
+        ("highest_weight", Json::ints(r.highest_weight())),
+        ("dim", Json::Num(r.dim() as i64)),
+        ("spaces", Json::Arr(spaces)),
+        ("provenance", Json::Arr(provenance)),
+        ("checks", Json::Arr(checks)),
+    ])
 }
 
 /// JSON description of a value for rich display.
@@ -66,6 +115,7 @@ fn value_json(v: &Value) -> Json {
             ]),
             None => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
         },
+        // Handled by `Session::value_json`, which registers it.
         Value::Rep(r) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_rep(r)))]),
         Value::Void => Json::Null,
     }
@@ -119,7 +169,7 @@ impl Session {
     /// A new session.
     #[wasm_bindgen(constructor)]
     pub fn new() -> Session {
-        Session { engine: LieEngine::new() }
+        Session { engine: LieEngine::new(), reps: Vec::new(), next_rep: 1 }
     }
 
     /// Evaluate source code. Returns JSON:
@@ -138,6 +188,16 @@ impl Session {
                     Json::obj([("kind", Json::str("bool")), ("value", Json::Bool(d.as_bool().unwrap()))])
                 } else {
                     match to_value(d) {
+                        Ok(Value::Rep(rep)) => {
+                            let id = self.next_rep;
+                            self.next_rep += 1;
+                            let json = rep_json(id, &rep);
+                            self.reps.push((id, rep));
+                            if self.reps.len() > KEPT_REPS {
+                                self.reps.remove(0);
+                            }
+                            json
+                        }
                         Ok(v) => value_json(&v),
                         Err(_) => Json::obj([("kind", Json::str("other")), ("value", Json::str(d.to_string())), ("type", Json::str(d.type_name()))]),
                     }
@@ -151,6 +211,21 @@ impl Session {
             }
         }
         Json::obj(fields).to_string()
+    }
+
+    /// One matrix of a displayed representation, by name (`"e1"`, `"f2"`,
+    /// `"h1"`, 1-based), as JSON `{"name","n","r":[..],"c":[..],"v":[..]}`
+    /// listing the non-zero entries (0-based rows and columns).
+    pub fn rep_generator(&self, id: u32, name: &str) -> Result<String, JsError> {
+        let rep = &self.reps.iter().find(|(i, _)| *i == id).ok_or_else(|| JsError::new("This representation is no longer available; evaluate it again."))?.1;
+        let m = named_generator(rep, name).map_err(|e| JsError::new(&e.to_string()))?;
+        let (mut r, mut c, mut v) = (Vec::new(), Vec::new(), Vec::new());
+        for (i, j, x) in m.triples() {
+            r.push(Json::Num(i as i64));
+            c.push(Json::Num(j as i64));
+            v.push(Json::Num(x));
+        }
+        Ok(Json::obj([("name", Json::str(name)), ("n", Json::Num(rep.dim() as i64)), ("r", Json::Arr(r)), ("c", Json::Arr(c)), ("v", Json::Arr(v))]).to_string())
     }
 
     /// The default group, if set.
@@ -250,6 +325,23 @@ mod tests {
         s.set_default_group("E8").unwrap();
         assert!(s.eval("dim([1,0,0,0,0,0,0,0])").contains("\"3875\""));
         assert!(functions().contains("\"name\":\"tensor\""));
+    }
+
+    #[test]
+    fn representations() {
+        let mut s = Session::new();
+        let out = s.eval("rep_matrices([1,1], A2)");
+        assert!(out.contains("\"kind\":\"rep\"") && out.contains("\"id\":1") && out.contains("\"dim\":8"), "{out}");
+        assert!(out.contains("\"provenance\":[null,[2,1,0]") || out.contains("\"provenance\":[null,[1,1,0]"), "{out}");
+        assert!(out.contains("\"passed\":true") && !out.contains("\"passed\":false"), "{out}");
+        let e1 = s.rep_generator(1, "e1").unwrap();
+        assert!(e1.starts_with("{\"name\":\"e1\",\"n\":8,\"r\":["), "{e1}");
+        assert!(s.rep_generator(1, "h2").is_ok());
+        // Older results are dropped after a while.
+        for _ in 0..KEPT_REPS {
+            s.eval("rep_matrices([1], A1)");
+        }
+        assert!(s.reps.iter().all(|(i, _)| *i != 1));
     }
 
     #[test]

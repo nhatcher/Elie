@@ -27,4 +27,5 @@ mod table;
 mod value;
 
 pub use registry::{Builtin, BuiltinFn, Registry, Session};
+pub use table::{named_generator, MAX_DENSE_DIM, MAX_REP_DIM};
 pub use value::{Type, Value};
