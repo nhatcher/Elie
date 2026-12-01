@@ -1114,7 +1114,41 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     outRow(c, res.value ? 'Out[' + c.n + ']=' : '', row);
   }
 
-  function scrollToPrompt() { $('composer').scrollIntoView({ block: 'end' }); }
+  // Bring a cell into view between the top bar and the (sticky) prompt:
+  // just above the prompt when it fits, its top under the top bar when it
+  // is taller than the space; no movement when it is already visible.
+  function revealCell(cell) {
+    const top = $('topbar').getBoundingClientRect().bottom + 8;
+    const bottom = $('composer').getBoundingClientRect().top - 8;
+    const r = cell.getBoundingClientRect();
+    let dy = 0;
+    if (r.height > bottom - top || r.top < top) dy = r.top - top;
+    else if (r.bottom > bottom) dy = r.bottom - bottom;
+    if (Math.abs(dy) >= 1) window.scrollBy({ top: dy });
+  }
+
+  // Reveal a cell that just got its result, and keep it in place for a
+  // moment while it grows (a representation card fills in its matrix after
+  // a round trip to the worker). Any scrolling by the user stops this.
+  let following = null;
+  function followCell(cell) {
+    if (following) following();
+    revealCell(cell);
+    if (!window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => revealCell(cell));
+    ro.observe(cell);
+    const timer = setTimeout(() => stop(), 2000);
+    const stop = () => {
+      ro.disconnect();
+      clearTimeout(timer);
+      window.removeEventListener('wheel', stop);
+      window.removeEventListener('touchstart', stop);
+      if (following === stop) following = null;
+    };
+    window.addEventListener('wheel', stop, { passive: true });
+    window.addEventListener('touchstart', stop, { passive: true });
+    following = stop;
+  }
 
   function startupError(msg) {
     const c = el('article', 'cell');
@@ -1179,7 +1213,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     if (job) { clearInterval(job.tick); fillCell(job.c, result); }
     setState('ready');
     pump();
-    if (!busy) scrollToPrompt();
+    if (job && !busy) followCell(job.c.cell);
   }
 
   function submit(src) {
@@ -1188,7 +1222,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
     const c = addCell(src);
     queue.push({ id: nextId++, src, c });
     pump();
-    scrollToPrompt();
+    revealCell(c.cell);
   }
 
   function stop() {
