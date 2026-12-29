@@ -49,7 +49,13 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    variables of `gl(n)` one at a time, with vertical strips.
 4. **Singly atypical, `osp(2|2n)`**: as in 2, without the factor of the atypical
    root (Dictionary, §7).
-5. **All others**: construct the module, one weight space at a time, as
+5. **`osp(M|2n)`, `M ≥ 3`**: the algorithm of [GS]. The highest weight is
+   converted by odd reflections to a Borel subalgebra whose `δ` and `ε`
+   alternate, and written as a *weight diagram*. `L(λ)` is a combination of
+   Euler characteristics `E(μ)`; the coefficients are sums of signs over paths
+   of "legal" and "exceptional" moves from `μ` to `λ`. The character of `E(μ)`
+   is as in 2, without the odd roots of the *tail* of `μ`.
+6. **`D(2,1;α)`, `F(4)`, `G(3)`**: construct the module, one weight space at a time, as
    `representation.rs` does. A vector below the top is zero exactly when all
    raising operators kill it, which needs no character formula. The rank of
    each weight space is certified exactly (a lower bound modulo a prime, an
@@ -58,7 +64,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    When the chosen vectors do not generate the integral lattice, a Hermite
    form is taken *relative to them* and the basis is LLL-reduced. Without
    this the entries grow with depth and overflow (`G(3)` `[4,1,0]`).
-6. **Tensor products**: multiply the `G0`-characters and strip irreducible
+7. **Tensor products**: multiply the `G0`-characters and strip irreducible
    characters from the top.
 
 ## 4. Code
@@ -70,14 +76,15 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `weights.rs` | labels, finite dimension, atypicality, typical dimension |
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
-| `kac.rs` | characters of `sl(m\|n)` |
+| `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
 
 The built-ins are in `elie-builtins/src/super_table.rs`. Timings of the
 construction: `cargo run --release --example super_bench`. It depends on the
 largest weight multiplicity more than on the dimension: `sl(3|3)`, dimension
 7188, multiplicity 56: 1 to 2 s; `F(4)`, dimension 5883, multiplicity 87: 14
-to 25 s. Characters of `sl(m|n)` do not need it: the same `sl(3|3)` module
-takes 2 ms (`cargo run --release --example sl_bench`).
+to 25 s. Characters of `sl(m|n)` and `osp(M|2n)` do not need it: the same
+`sl(3|3)` module takes 2 ms, and one of `osp(6|6)` of dimension 1977512 takes
+33 ms (`cargo run --release --example character_bench`).
 
 ## 5. Tests
 
@@ -88,7 +95,12 @@ takes 2 ms (`cargo run --release --example sl_bench`).
 - **Two independent methods:** the character formulas are compared with
   constructed modules wherever both apply. For `sl(m|n)` that includes boxes
   of small weights of 7 algebras; polynomial modules up to `sl(6|6)` are
-  compared with a determinant formula for their dimension.
+  compared with a determinant formula for their dimension. For `osp(M|2n)`
+  it includes all atypical weights of 10 algebras up to a size, and a module
+  of `osp(6|6)` of dimension 14700 (atypicality 3, run with `--ignored`).
+- **Translation** for `osp(M|2n)`: `L(λ) ⊗ V` projected to another block that
+  is not more atypical must be irreducible or 0. This is checked for the block
+  of the trivial module of 7 algebras, up to atypicality 3.
 - **Consistency:** dimensions and superdimensions of tensor products; the
   restriction to `G0` of every constructed module.
 - **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
@@ -97,8 +109,8 @@ takes 2 ms (`cargo run --release --example sl_bench`).
 
 The Dictionary's formula for `F(4)` has a misprint; see section 8.
 
-**Not tested independently:** atypical characters of `osp(M|2n)`,
-`D(2,1;α)`, `F(4)` and `G(3)` beyond small known cases.
+**Not tested independently:** atypical characters of `D(2,1;α)`, `F(4)`
+and `G(3)` beyond small known cases.
 They rest on the construction and its checks. No other program was available
 to compare with.
 
@@ -122,8 +134,8 @@ to compare with.
 | `sl(m\|n)`, `osp(M\|2n)` | `m+n ≤ 40`; for `osp`, `M+n ≤ 40` |
 | `q(n)` | `n ≤ 12` |
 | Characters of `sl(m\|n)` | 200 000 Kac modules in the sum, 1 000 000 terms at any step; refused within seconds |
-| Typical characters of the others | 2 000 000 terms in the product over the odd roots, reached well before `M+n = 40` |
-| Atypical characters of the others, except singly atypical ones of `osp(2\|2n)` | the module is constructed: dimension 20 000 |
+| Typical characters of the others | 2 000 000 terms in the product over the odd roots, reached well before `M+n = 40`; the same holds for atypical characters of `osp(M\|2n)` |
+| Atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` | the module is constructed: dimension 20 000 |
 | `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond |
 | Mixed-sign atypical weights of `q(n)` | a sum over 20 000 weights |
 | `simple_systems` | 5 000 systems |
@@ -178,7 +190,7 @@ with Schur's hook formula for shifted tableaux.
 
 ## 8. Misprints in the sources
 
-Both were found by comparing the printed text with modules constructed from
+These were found by comparing the printed text with modules constructed from
 explicit matrices. They concern the arXiv versions named here; the published
 versions, and any errata, were not consulted.
 
@@ -213,6 +225,30 @@ versions, and any errata, were not consulted.
    constructed module has 10. The theorem itself is not affected. Test:
    `characters_match_explicit_modules` in `queer_tests.rs`.
 
+3. **[GS], definitions 5 and 6, 0906.0918v2: legal and exceptional moves.**
+   The conditions `l_f(s,r) > 0`, `|g| + l_f(s,r) > 0` (for `s < r < t`) and
+   `l_f(s,b) > 0` (for `s < b < t`) should have **`≥ 0`**. As printed, they
+   fail already for `r = s+1`, where nothing lies strictly between and
+   `l_f = 0`; the move `ν → λ` with label `(0,2;1)` in the example of section
+   12 would not be legal. Propositions 2 and 3 lead to `≥ 0`. With `> 0`, the
+   character of the module `[0,2,0,2]` of `osp(4|4)` comes out wrong; with
+   `≥ 0` it agrees with the constructed module, of dimension 350.
+
+4. **[GS], section 12, 0906.0918v2: the matrices of the example `osp(6|6)`.**
+   With the graph given there and rows and columns `κ, ν, μ, λ`, they should be
+
+   ```
+       ( 1  0  0  0)        ( 1  0  0  0)
+   K = ( 2  1  0  0)    D = (-2  1  0  0)
+       (-1  1  1  0)        ( 3 -1  1  0)
+       (-2  0  2  1)        (-4  2 -2  1)
+   ```
+
+   Printed: `K_{μκ} = 0`, `K_{λν} = -1`, `D_{μκ} = 2`, `D_{λν} = 3`. The formula
+   for `Ch(L_λ)` below the matrices, with the coefficients 1, -2, 2, -4, is
+   right. The constructed modules `L_μ` (dimension 2379) and `L_λ` (14700)
+   agree with the corrected `D`. Tests: `osp_tests.rs`.
+
 ## 9. References
 
 Basic superalgebras:
@@ -234,6 +270,14 @@ Basic superalgebras:
 - **[SZ1]** Y. Su, R. B. Zhang, *Character and dimension formulae for general
   linear superalgebra*, Adv. Math. 211 (2007), 1-33. Closed formulas; not used
   here.
+- **[GS]** C. Gruson, V. Serganova, *Cohomology of generalized
+  supergrassmannians and character formulae for basic classical Lie
+  superalgebras*, Proc. London Math. Soc. 101 (2010), 852-892,
+  [0906.0918](https://arxiv.org/abs/0906.0918). Atypical characters of
+  `osp(M|2n)`.
+- **[GS2]** C. Gruson, V. Serganova, *Bernstein-Gel'fand-Gel'fand reciprocity
+  and indecomposable projective modules for classical algebraic supergroups*,
+  [1111.6959](https://arxiv.org/abs/1111.6959). Used for the conventions.
 - **[VHKT]** J. Van der Jeugt, J. W. B. Hughes, R. C. King, J. Thierry-Mieg,
   *Character formulas for irreducible modules of the Lie superalgebras
   sl(m|n)*, J. Math. Phys. 31 (1990), 2278-2304. See also their work on singly

@@ -72,7 +72,7 @@ impl SuperModule {
     pub fn new(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<SuperModule> {
         s.check_highest_weight(v)?;
         // Refuse at once where a formula gives the dimension.
-        if (matches!(s.family(), Family::Sl { .. }) || s.is_typical(v)?)
+        if (matches!(s.family(), Family::Sl { .. } | Family::Osp { .. }) || s.is_typical(v)?)
             && s.dim(v).is_ok_and(|d| d > Integer::from(max_dim))
         {
             return too_large(s, v, max_dim);

@@ -44,6 +44,9 @@ impl SuperAlgebra {
         if atypical.is_empty() || (atypical.len() == 1 && self.is_type_one()) {
             return self.formula_restriction(v, atypical.first().map(Vec::as_slice));
         }
+        if matches!(self.family(), Family::Osp { .. }) {
+            return self.osp_restriction(v);
+        }
         self.module_restriction(&SuperModule::new(self, v, MAX_CONSTRUCTED_DIM)?)
     }
 

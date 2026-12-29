@@ -18,6 +18,7 @@ mod characters;
 mod diagram;
 mod kac;
 mod module;
+mod osp;
 mod queer;
 mod systems;
 mod tensor;
