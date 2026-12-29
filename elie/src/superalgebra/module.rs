@@ -26,7 +26,7 @@
 //! powers of the odd one, and span a lattice stable under all of these and
 //! under the `e_i`; so the matrices are integral.
 
-use super::{common_denominator, SuperAlgebra};
+use super::{common_denominator, Family, SuperAlgebra};
 use crate::entry;
 use crate::error::{invalid, LieError, Result};
 use crate::integer::Integer;
@@ -71,6 +71,12 @@ impl SuperModule {
     /// dimension exceeds `max_dim`.
     pub fn new(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<SuperModule> {
         s.check_highest_weight(v)?;
+        // Refuse at once where a formula gives the dimension.
+        if (matches!(s.family(), Family::Sl { .. }) || s.is_typical(v)?)
+            && s.dim(v).is_ok_and(|d| d > Integer::from(max_dim))
+        {
+            return too_large(s, v, max_dim);
+        }
         Builder::new(s, v)?.build(max_dim)
     }
 
@@ -248,11 +254,7 @@ impl<'a> Builder<'a> {
                     level.push(u);
                 }
                 if self.provenance.len() > max_dim {
-                    return invalid(format!(
-                        "The module of {} with highest weight {} has dimension more than {max_dim}, which is too large to construct.",
-                        self.s,
-                        vec_to_string(&self.highest_weight)
-                    ));
+                    return too_large(self.s, &self.highest_weight, max_dim);
                 }
             }
         }
@@ -483,4 +485,8 @@ fn is_combination(x: &[Integer], basis: &[Vec<Integer>], d: &Integer, v: &[Integ
 /// [`Coordinates::integer_coords`], `v` need not be in the span.
 fn exact_coords(c: &Coordinates, basis: &[Vec<Integer>], v: &[Integer]) -> Option<Vec<Integer>> {
     c.integer_coords(v).filter(|x| is_combination(x, basis, &Integer::ONE, v))
+}
+
+fn too_large<T>(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<T> {
+    invalid(format!("The module of {s} with highest weight {} has dimension more than {max_dim}, which is too large to construct.", vec_to_string(v)))
 }

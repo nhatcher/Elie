@@ -7,7 +7,7 @@
 //! is preserved by `G0`, and the degree is 0 or 1.
 
 use super::module::SuperModule;
-use super::SuperAlgebra;
+use super::{Family, SuperAlgebra};
 use crate::error::{invalid, Result};
 use crate::group::Group;
 use crate::integer::Integer;
@@ -37,6 +37,9 @@ impl SuperAlgebra {
     /// for even vectors; the highest weight vector has degree 0).
     pub fn graded_restriction(&self, v: &[Entry]) -> Result<Poly> {
         self.check_highest_weight(v)?;
+        if let Family::Sl { .. } = self.family() {
+            return self.sl_restriction(v);
+        }
         let atypical = self.atypical_roots(v)?;
         if atypical.is_empty() || (atypical.len() == 1 && self.is_type_one()) {
             return self.formula_restriction(v, atypical.first().map(Vec::as_slice));

@@ -42,19 +42,24 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    one such root is hidden; a chain of odd reflections reaches it.
 2. **Typical characters** as `G0`-modules:
    `alt_dom( X^Λ · ∏_{β odd > 0} (1 + X^{-β}) )`.
-3. **Singly atypical, type I**: the same without the factor of the atypical
+3. **`sl(m|n)`**, all modules: Kac modules have known characters and
+   composition factors [B1], and `L(λ)` is an alternating sum of them. The sum
+   is infinite, but only Kac modules above the lowest degree of `L(λ)` matter,
+   and odd reflections give that degree. The restriction to `G0` adds the
+   variables of `gl(n)` one at a time, with vertical strips.
+4. **Singly atypical, `osp(2|2n)`**: as in 2, without the factor of the atypical
    root (Dictionary, §7).
-4. **All others**: construct the module, one weight space at a time, as
+5. **All others**: construct the module, one weight space at a time, as
    `representation.rs` does. A vector below the top is zero exactly when all
    raising operators kill it, which needs no character formula. The rank of
    each weight space is certified exactly (a lower bound modulo a prime, an
    upper bound over ℤ).
-5. **Tensor products**: multiply the `G0`-characters and strip irreducible
-   characters from the top.
 
    When the chosen vectors do not generate the integral lattice, a Hermite
    form is taken *relative to them* and the basis is LLL-reduced. Without
    this the entries grow with depth and overflow (`G(3)` `[4,1,0]`).
+6. **Tensor products**: multiply the `G0`-characters and strip irreducible
+   characters from the top.
 
 ## 4. Code
 
@@ -65,13 +70,14 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `weights.rs` | labels, finite dimension, atypicality, typical dimension |
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
+| `kac.rs` | characters of `sl(m\|n)` |
 
 The built-ins are in `elie-builtins/src/super_table.rs`. Timings of the
 construction: `cargo run --release --example super_bench`. It depends on the
 largest weight multiplicity more than on the dimension: `sl(3|3)`, dimension
 7188, multiplicity 56: 1 to 2 s; `F(4)`, dimension 5883, multiplicity 87: 14
-to 25 s. `sl(4|3)` `[1,0,0,1,1,7]` had not finished after 100 s, although it
-is within the limit of 20 000 on the dimension.
+to 25 s. Characters of `sl(m|n)` do not need it: the same `sl(3|3)` module
+takes 2 ms (`cargo run --release --example sl_bench`).
 
 ## 5. Tests
 
@@ -80,7 +86,9 @@ is within the limit of 20 000 on the dimension.
   atypicality, dimension formulas, and the tensor products of `osp(1|2)` and
   (typical, without atypical factors) `sl(1|2)`.
 - **Two independent methods:** the character formulas are compared with
-  constructed modules wherever both apply.
+  constructed modules wherever both apply. For `sl(m|n)` that includes boxes
+  of small weights of 7 algebras; polynomial modules up to `sl(6|6)` are
+  compared with a determinant formula for their dimension.
 - **Consistency:** dimensions and superdimensions of tensor products; the
   restriction to `G0` of every constructed module.
 - **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
@@ -89,7 +97,8 @@ is within the limit of 20 000 on the dimension.
 
 The Dictionary's formula for `F(4)` has a misprint; see section 8.
 
-**Not tested independently:** atypical characters beyond small known cases.
+**Not tested independently:** atypical characters of `osp(M|2n)`,
+`D(2,1;α)`, `F(4)` and `G(3)` beyond small known cases.
 They rest on the construction and its checks. No other program was available
 to compare with.
 
@@ -112,8 +121,9 @@ to compare with.
 |---|---|
 | `sl(m\|n)`, `osp(M\|2n)` | `m+n ≤ 40`; for `osp`, `M+n ≤ 40` |
 | `q(n)` | `n ≤ 12` |
-| Characters from a product over the odd roots | 2 000 000 terms in the product, reached well before `m+n = 40` |
-| Atypical characters found by constructing the module | dimension 20 000 |
+| Characters of `sl(m\|n)` | 200 000 Kac modules in the sum, 1 000 000 terms at any step; refused within seconds |
+| Typical characters of the others | 2 000 000 terms in the product over the odd roots, reached well before `M+n = 40` |
+| Atypical characters of the others, except singly atypical ones of `osp(2\|2n)` | the module is constructed: dimension 20 000 |
 | `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond |
 | Mixed-sign atypical weights of `q(n)` | a sum over 20 000 weights |
 | `simple_systems` | 5 000 systems |
@@ -217,6 +227,13 @@ Basic superalgebras:
   superalgebras*, Comm. Algebra 5 (1977), 889-897. Typical characters.
 - **[K3]** V. G. Kac, *Representations of classical Lie superalgebras*, Lecture
   Notes in Math. 676 (1978), 597-626. Typicality.
+- **[B1]** J. Brundan, *Kazhdan-Lusztig polynomials and character formulae for
+  the Lie superalgebra gl(m|n)*, J. Amer. Math. Soc. 16 (2003), 185-231.
+  Composition factors of Kac modules, from which the characters of `sl(m|n)`
+  are computed.
+- **[SZ1]** Y. Su, R. B. Zhang, *Character and dimension formulae for general
+  linear superalgebra*, Adv. Math. 211 (2007), 1-33. Closed formulas; not used
+  here.
 - **[VHKT]** J. Van der Jeugt, J. W. B. Hughes, R. C. King, J. Thierry-Mieg,
   *Character formulas for irreducible modules of the Lie superalgebras
   sl(m|n)*, J. Math. Phys. 31 (1990), 2278-2304. See also their work on singly

@@ -328,6 +328,8 @@ fn build(s: &SuperAlgebra, v: &[Entry]) -> (usize, Entry) {
     let r = s.module_restriction(&m).unwrap();
     let (even, odd) = s.graded_dims(&r).unwrap();
     assert_eq!((&even + &odd, even - odd), (Integer::from(m.dim()), Integer::from(m.sdim())), "{s} {v:?}");
+    // For sl(m|n) this is Brundan's formula.
+    assert_eq!(s.graded_restriction(v).unwrap(), r, "{s} {v:?}");
     let a = s.atypical_roots(v).unwrap();
     if a.is_empty() || (a.len() == 1 && s.is_type_one()) {
         assert_eq!(s.formula_restriction(v, a.first().map(Vec::as_slice)).unwrap(), r, "{s} {v:?}");
@@ -382,6 +384,122 @@ fn small_modules() {
     }
     let s = alg("sl(3|2)");
     assert_eq!(build(&s, &s.from_kac_labels(&rationals(&[2, 0, 0, 0])).unwrap()), (13, 1));
+}
+
+/// Characters of `sl(m|n)` by Brundan's formula and by construction.
+#[test]
+fn sl_characters_match_constructed_modules() {
+    let compare = |name: &str, max: Entry, charges: Entry, atypicality: usize, limit: i64| {
+        let s = alg(name);
+        let r = s.rank();
+        let mut count = 0;
+        for l in weight_box(r - 1, max) {
+            for c in -charges..=charges {
+                let v = [&l[..], &[c]].concat();
+                if s.atypicality(&v).unwrap() >= atypicality && s.dim(&v).unwrap().to_i64().is_some_and(|d| d <= limit) {
+                    build(&s, &v);
+                    count += 1;
+                }
+            }
+        }
+        count
+    };
+    std::thread::scope(|t| {
+        let runs = [("sl(2|1)", 3, 5, 0, 300, 20), ("sl(1|3)", 2, 6, 1, 300, 10), ("sl(2|2)", 3, 3, 0, 400, 20), ("sl(3|2)", 1, 8, 2, 400, 8), ("sl(2|3)", 1, 8, 2, 400, 8), ("sl(3|3)", 1, 2, 2, 300, 10), ("sl(4|2)", 1, 4, 2, 300, 10)];
+        for (name, max, charges, atypicality, limit, least) in runs {
+            t.spawn(move || {
+                let n = compare(name, max, charges, atypicality, limit);
+                assert!(n >= least, "{name}: only {n} weights");
+            });
+        }
+    });
+}
+
+/// `dim` of the module of the partition `l` in the tensor powers of the
+/// defining module of `gl(m|n)`: `det h_{l_i - i + j}`, with `Σ h_k t^k =
+/// (1+t)^n / (1-t)^m`.
+fn hook_schur_dim(l: &[Entry], m: usize, n: usize) -> Integer {
+    let top = l[0] as usize + l.len();
+    let mut h = vec![Integer::ZERO; top + 1];
+    h[0] = Integer::ONE;
+    for _ in 0..n {
+        (1..=top).rev().for_each(|k| h[k] = &h[k] + &h[k - 1]);
+    }
+    for _ in 0..m {
+        (1..=top).for_each(|k| h[k] = &h[k] + &h[k - 1]);
+    }
+    let size = l.len();
+    let entry = |i: usize, j: usize| usize::try_from(l[i] - i as Entry + j as Entry).map_or(Rational::ZERO, |k| Rational::from(h[k].clone()));
+    let mut a: Vec<Vec<Rational>> = (0..size).map(|i| (0..size).map(|j| entry(i, j)).collect()).collect();
+    let mut det = Rational::ONE;
+    for i in 0..size {
+        let Some(p) = (i..size).find(|&p| !a[p][i].is_zero()) else { return Integer::ZERO };
+        if p != i {
+            a.swap(i, p);
+            det = det.neg();
+        }
+        det = det.mul(&a[i][i]);
+        for r in i + 1..size {
+            let f = a[r][i].div(&a[i][i]).unwrap();
+            for c in i..size {
+                a[r][c] = a[r][c].sub(&f.mul(&a[i][c]));
+            }
+        }
+    }
+    det.to_integer().unwrap()
+}
+
+/// Polynomial modules, up to `sl(6|6)`, against the determinant formula, and
+/// the general shape of characters too large to construct.
+#[test]
+fn large_sl_characters() {
+    let cases: &[(usize, usize, &[Entry])] = &[
+        (2, 2, &[1]), (2, 2, &[2, 1]), (3, 3, &[2, 2, 1]), (3, 3, &[4, 3, 1, 1]), (3, 2, &[5, 3, 2, 2, 1, 1]), (2, 4, &[3, 1, 1, 1]), (4, 4, &[3, 2, 1]), (4, 4, &[4, 4, 2, 2, 1]),
+        (5, 5, &[3, 2, 2, 1]), (5, 5, &[5, 3, 3, 2, 1, 1, 1]), (6, 6, &[4, 2, 1, 1]), (6, 4, &[2, 2, 2, 1, 1, 1, 1]), (4, 6, &[7, 3, 1, 1, 1, 1]),
+    ];
+    let mut atypical = 0;
+    for &(m, n, l) in cases {
+        let s = SuperAlgebra::sl(m, n).unwrap();
+        let row = |i: usize| l.get(i).copied().unwrap_or(0);
+        // The first m rows, then the columns of the rest.
+        let mut w: Vec<Entry> = (0..m).map(row).collect();
+        w.extend((0..n).map(|j| (m..l.len()).filter(|&i| row(i) > j as Entry).count() as Entry));
+        let labels: Vec<Rational> = (0..m + n - 1).map(|i| q(if i + 1 == m { w[i] + w[i + 1] } else { w[i] - w[i + 1] }, 1)).collect();
+        let v = s.from_kac_labels(&labels).unwrap();
+        atypical += (s.atypicality(&v).unwrap() > 1) as usize;
+        let p = s.graded_restriction(&v).unwrap();
+        let (even, odd) = s.graded_dims(&p).unwrap();
+        assert_eq!(&even + &odd, hook_schur_dim(l, m, n), "sl({m}|{n}) {l:?}");
+        assert_eq!(even - odd, s.sdim(&v).unwrap());
+    }
+    assert!(atypical >= 7, "{atypical}");
+    for (name, v) in [("sl(4|4)", &[1, 0, 1, 0, 1, 0, 0][..]), ("sl(5|5)", &[1, 0, 0, 1, 1, 0, 0, 1, 0]), ("sl(5|3)", &[0, 1, 0, 0, 2, 0, 1]), ("sl(20|20)", &{
+        let mut v = [0; 39];
+        v[0] = 1;
+        v[37] = 1;
+        v
+    })] {
+        let s = alg(name);
+        let p = s.graded_restriction(v).unwrap();
+        assert!(p.terms().all(|(_, c)| c.is_positive()));
+        // The top and the bottom are irreducible.
+        let last = p.terms().map(|(e, _)| e[e.len() - 1]).max().unwrap();
+        for d in [0, last] {
+            let ends: Vec<_> = p.terms().filter(|(e, _)| e[e.len() - 1] == d).collect();
+            assert!(ends.len() == 1 && ends[0].1.is_one(), "{name} {v:?}");
+        }
+    }
+    // The adjoint module of sl(20|20) modulo its centre.
+    let s = alg("sl(20|20)");
+    assert_eq!(s.dim(&s.adjoint()).unwrap(), Integer::from(1598));
+}
+
+#[test]
+fn large_modules_are_refused_at_once() {
+    for (name, v) in [("sl(4|3)", &[1, 0, 0, 1, 1, 7][..]), ("sl(5|5)", &[1, 0, 0, 1, 1, 0, 0, 1, 0]), ("F(4)", &[9, 3, 3, 3])] {
+        let e = SuperModule::new(&alg(name), v, 20_000).unwrap_err().to_string();
+        assert!(e.contains("too large to construct"), "{name}: {e}");
+    }
 }
 
 #[test]

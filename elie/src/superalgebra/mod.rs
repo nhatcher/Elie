@@ -16,6 +16,7 @@
 
 mod characters;
 mod diagram;
+mod kac;
 mod module;
 mod queer;
 mod systems;

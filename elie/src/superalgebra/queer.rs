@@ -368,7 +368,7 @@ fn add_variable(a: Entry, p: &Schur) -> Result<Schur> {
 }
 
 /// `s_{(b,ν)} = ± s_e` with `e` dominant, or 0; `ν` is dominant.
-fn straighten(mut b: Entry, nu: Vec<Entry>) -> Option<(Vec<Entry>, bool)> {
+pub(super) fn straighten(mut b: Entry, nu: Vec<Entry>) -> Option<(Vec<Entry>, bool)> {
     let mut e = Vec::with_capacity(nu.len() + 1);
     let mut placed = false;
     let mut negative = false;
