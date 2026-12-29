@@ -2,13 +2,13 @@
 
 use elie::representation::Representation;
 use elie::superalgebra::SuperModule;
-use elie::{Entry, Group, Integer, LieError, Matrix, Poly, QueerAlgebra, Result, SuperAlgebra};
+use elie::{CartanAlgebra, Entry, Group, Integer, LieError, Matrix, Poly, QueerAlgebra, Result, SuperAlgebra};
 use std::fmt;
 use std::sync::Arc;
 
 /// The type of a [`Value`], named as in LiE (`int`, `vec`, `mat`, `pol`,
 /// `grp`, `tex`, `void`), plus `rep` for explicit representations, `sup`
-/// and `queer` for superalgebras and `srep` for their representations (not in LiE).
+/// `queer` and `cartan` for superalgebras and `srep` for their representations (not in LiE).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
     /// An arbitrary precision integer.
@@ -29,6 +29,8 @@ pub enum Type {
     Sup,
     /// The superalgebra `q(n)` (not in LiE).
     Queer,
+    /// A superalgebra of Cartan type: `W(n)`, `S(n)`, `H(n)` (not in LiE).
+    Cartan,
     /// An irreducible representation of a superalgebra, given by matrices.
     SRep,
     /// No value.
@@ -48,6 +50,7 @@ impl Type {
             Type::Rep => "rep",
             Type::Sup => "sup",
             Type::Queer => "queer",
+            Type::Cartan => "cartan",
             Type::SRep => "srep",
             Type::Void => "void",
         }
@@ -72,6 +75,7 @@ pub enum Value {
     Rep(Arc<Representation>),
     Sup(SuperAlgebra),
     Queer(QueerAlgebra),
+    Cartan(CartanAlgebra),
     SRep(Arc<SuperModule>),
     Void,
 }
@@ -89,6 +93,7 @@ impl Value {
             Value::Rep(_) => Type::Rep,
             Value::Sup(_) => Type::Sup,
             Value::Queer(_) => Type::Queer,
+            Value::Cartan(_) => Type::Cartan,
             Value::SRep(_) => Type::SRep,
             Value::Void => Type::Void,
         }
@@ -190,6 +195,14 @@ impl Value {
         }
     }
 
+    /// The superalgebra of Cartan type.
+    pub fn as_cartan(&self) -> &CartanAlgebra {
+        match self {
+            Value::Cartan(c) => c,
+            v => panic!("expected cartan, got {}", v.ty()),
+        }
+    }
+
     /// The representation of a superalgebra.
     pub fn as_srep(&self) -> &SuperModule {
         match self {
@@ -238,6 +251,12 @@ impl From<Representation> for Value {
 impl From<QueerAlgebra> for Value {
     fn from(q: QueerAlgebra) -> Self {
         Value::Queer(q)
+    }
+}
+
+impl From<CartanAlgebra> for Value {
+    fn from(c: CartanAlgebra) -> Self {
+        Value::Cartan(c)
     }
 }
 

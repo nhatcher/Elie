@@ -240,6 +240,7 @@ fn value_json(v: &Value) -> Json {
         Value::Rep(r) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_rep(r)))]),
         Value::Sup(s) => super_json(s),
         Value::Queer(q) => queer_json(q),
+        Value::Cartan(c) => cartan_json(c),
         Value::SRep(m) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_srep(m)))]),
         Value::Void => Json::Null,
     }
@@ -255,6 +256,21 @@ fn queer_json(q: &elie::QueerAlgebra) -> Json {
         ("even_dim", Json::Num(even as i64)),
         ("odd_dim", Json::Num(odd as i64)),
         ("even_part", Json::str(q.even_part().to_string())),
+        ("diagram", Json::Null),
+    ])
+}
+
+/// The same for an algebra of Cartan type; in place of the even part, which is
+/// not reductive, stands the subalgebra of degree 0.
+fn cartan_json(c: &elie::CartanAlgebra) -> Json {
+    let (even, odd) = c.dimensions();
+    Json::obj([
+        ("kind", Json::str("sup")),
+        ("value", Json::str(c.to_string())),
+        ("rank", Json::Num(c.degree_zero().rank() as i64)),
+        ("even_dim", Json::Num(even as i64)),
+        ("odd_dim", Json::Num(odd as i64)),
+        ("degree_zero", Json::str(c.degree_zero().to_string())),
         ("diagram", Json::Null),
     ])
 }
@@ -563,6 +579,8 @@ mod tests {
             let out = s.eval(&format!("diagram(superalgebra(\"{g}\"))"));
             assert!(out.contains("\"kind\":\"superdiagram\""), "{g}: {out}");
         }
+        let out = s.eval("W(3)");
+        assert!(out.contains("\"kind\":\"sup\"") && out.contains("\"degree_zero\":\"A2T1\""), "{out}");
         let out = s.eval("q(3)");
         assert!(out.contains("\"kind\":\"sup\"") && out.contains("\"diagram\":null"), "{out}");
         let out = s.eval("rep_matrices([1,1], sl(2,1))");

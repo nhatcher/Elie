@@ -32,6 +32,7 @@ the session.
 | `tex` | string | `"text"` |
 | (not in LiE) | `Superalgebra` | `sl(2,1)`, `superalgebra("F(4)")` |
 | (not in LiE) | `QueerSuperalgebra` | `q(3)` |
+| (not in LiE) | `CartanSuperalgebra` | `W(3)`, `S(4)`, `S_tilde(4)`, `H(5)` |
 
 - **Groups.** A name such as `E8` or `A1A1T2` that is not a variable is read
   as a group. If you define a variable with such a name, the variable wins.
@@ -218,7 +219,7 @@ let V = rep_matrices(v, s);              // integer matrices
   weights have multiplicities near 100 or more.
 
 References, and misprints found in them, are in
-[`SUPERALGEBRAS.md`](SUPERALGEBRAS.md#9-references).
+[`SUPERALGEBRAS.md`](SUPERALGEBRAS.md#10-references).
 
 ### The queer superalgebra `q(n)`
 
@@ -253,6 +254,38 @@ to_part(t, s)                            // 2X[2,1,0] +2X[3,0,0]
   weights.
 - **No matrices.** There is no `rep_matrices`: these representations cannot
   in general be written with rational matrices.
+
+### Cartan type: `W(n)`, `S(n)`, `H(n)`
+
+`W(n)` consists of the derivations of the Grassmann algebra in `n` variables,
+`S(n)` of those with divergence 0, `H(n)` (`n ≥ 5`) of the Hamiltonian ones.
+`S_tilde(n)`, `n` even, is the deformation `S~(n)` of `S(n)`. `n` goes up
+to 16.
+
+```rust
+let s = W(3);
+degree_zero(s)                           // A2T1
+let v = from_part([1,1,1], s);           // [0,0,3]
+dim(v, s)                                // 7: Grassmann algebra modulo constants
+is_typical(v, s)                         // 0
+to_part(kac_factors(v, s), s)            // 1X[0,0,0] +1X[1,1,1]
+dim([1,0], H(5))                         // 30, the adjoint representation
+```
+
+- **Weights** are weights of the subalgebra of degree 0, `degree_zero(s)`:
+  `gl(n)`, `sl(n)` or `so(n)`. For `W(n)`, `from_part` and `to_part` convert
+  from and to components `λ_1 ≥ .. ≥ λ_n`. The highest weight is that of the
+  vectors killed by all elements of positive degree.
+- **For `S_tilde(n)`** the weights `[a,0,..,0]`, `a ≥ 1`, and `[0,..,0,a]` stand
+  for the representations of `W(n)` with components `[a+1,1,..,1]` and
+  `[0,..,0,-a]`, restricted.
+- Available: `dim`, `sdim`, `branch`, `tensor`, `sym_tensor`, `alt_tensor`,
+  `plethysm`, `contragr`, `adjoint`, `is_typical`, `kac_factors`.
+  `branch(v, s, d)` gives the vectors `d` steps below the top.
+- Results of `tensor` and the powers are composition factors. In powers the
+  highest weight vector is even; if it is odd, exchange `sym_tensor` and
+  `alt_tensor`.
+- There are no matrices and no restriction to other superalgebras.
 
 ## Clebsch–Gordan coefficients
 

@@ -31,7 +31,7 @@ pub mod plot;
 
 pub use plot::Plot;
 
-use elie::{Group, Integer, Matrix, Poly, QueerAlgebra, SuperAlgebra};
+use elie::{CartanAlgebra, Group, Integer, Matrix, Poly, QueerAlgebra, SuperAlgebra};
 use elie_builtins::{print, Registry, Session, Type, Value};
 pub use rhai;
 use rhai::{Array, Dynamic, Engine, EvalAltResult, NativeCallContext, Position, Scope, AST, INT};
@@ -93,6 +93,9 @@ pub fn to_value(d: &Dynamic) -> Result<Value, String> {
     if let Some(r) = d.read_lock::<Rep>() {
         return Ok(Value::Rep(r.0.clone()));
     }
+    if let Some(c) = d.read_lock::<CartanAlgebra>() {
+        return Ok(Value::Cartan(c.clone()));
+    }
     if let Some(q) = d.read_lock::<QueerAlgebra>() {
         return Ok(Value::Queer(q.clone()));
     }
@@ -147,6 +150,7 @@ pub fn to_dynamic(v: Value) -> Dynamic {
         Value::Rep(r) => Dynamic::from(Rep(r)),
         Value::Sup(s) => Dynamic::from(s),
         Value::Queer(q) => Dynamic::from(q),
+        Value::Cartan(c) => Dynamic::from(c),
         Value::SRep(r) => Dynamic::from(SuperRep(r)),
         Value::Void => Dynamic::UNIT,
     }
@@ -232,6 +236,9 @@ fn register_types(engine: &mut Engine) {
     engine.register_type_with_name::<QueerAlgebra>("QueerSuperalgebra");
     engine.register_fn("to_string", |x: &mut QueerAlgebra| x.to_string());
     engine.register_fn("to_debug", |x: &mut QueerAlgebra| x.to_string());
+    engine.register_type_with_name::<CartanAlgebra>("CartanSuperalgebra");
+    engine.register_fn("to_string", |x: &mut CartanAlgebra| x.to_string());
+    engine.register_fn("to_debug", |x: &mut CartanAlgebra| x.to_string());
     engine.register_type_with_name::<SuperRep>("SuperRep");
     engine.register_fn("to_string", |x: &mut SuperRep| print::format_srep(&x.0));
     engine.register_fn("to_debug", |x: &mut SuperRep| print::format_srep(&x.0));
@@ -345,7 +352,7 @@ fn register_operators(engine: &mut Engine, state: &Shared) {
         engine.register_raw_fn(op, [tid_pol(), tid_pol()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_grp(), tid_grp()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_rep(), tid_rep()], forward(state, op, true));
-        for t in [TypeId::of::<SuperAlgebra>(), TypeId::of::<QueerAlgebra>(), TypeId::of::<SuperRep>()] {
+        for t in [TypeId::of::<SuperAlgebra>(), TypeId::of::<QueerAlgebra>(), TypeId::of::<CartanAlgebra>(), TypeId::of::<SuperRep>()] {
             engine.register_raw_fn(op, [t, t], forward(state, op, true));
         }
     }
@@ -420,6 +427,7 @@ fn rhai_type(t: Type) -> &'static str {
         Type::Rep => "Rep",
         Type::Sup => "Superalgebra",
         Type::Queer => "QueerSuperalgebra",
+        Type::Cartan => "CartanSuperalgebra",
         Type::SRep => "SuperRep",
         Type::Void => "()",
     }
@@ -680,6 +688,28 @@ mod tests {
         assert!(ev(&mut l, "osp(3,3)").contains("must be even"));
         let r = ev(&mut l, "let s3 = superalgebra(\"sl(2|1)\", 3); kac_labels(from_kac_labels(\"[1,1/3]\", s3), s3)");
         assert_eq!(r, "[1,1/3]");
+    }
+
+    #[test]
+    fn cartan_type_superalgebra() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "let s = W(3); `${s} ${degree_zero(s)} ${dim(s)} ${sdim(s)}`"), "W(3) A2T1 24 0");
+        assert_eq!(ev(&mut l, "`${S(4)} ${S_tilde(4)} ${H(6)} ${dim(S(4))} ${sdim(H(6))} ${degree_zero(H(6))}`"), "S(4) S~(4) H(6) 49 -2 D3");
+        assert_eq!(ev(&mut l, "s == W(3) && s != W(2) && S(4) != S_tilde(4)"), "true");
+        assert_eq!(ev(&mut l, "let v = from_part([1,1,1], s); v"), "[0,0,3]");
+        // Functions modulo constants, dual to the volume forms with integral 0.
+        assert_eq!(ev(&mut l, "`${dim(v,s)} ${sdim(v,s)} ${is_typical(v,s)} ${to_part(contragr(v,s),s)}`"), "7 1 0 [0,0,-1]");
+        assert_eq!(ev(&mut l, "to_part(kac_factors(v, s), s)"), "1X[0,0,0] +1X[1,1,1]");
+        assert_eq!(ev(&mut l, "to_part(branch(v, s, 2), s)"), "1X[1,0,0]");
+        assert_eq!(ev(&mut l, "to_part(adjoint(s), s)"), "1X[1,1,0]");
+        assert_eq!(ev(&mut l, "dim(tensor(v, v, s), s)"), "49");
+        assert_eq!(ev(&mut l, "sym_tensor(2, v, s) + alt_tensor(2, v, s) == tensor(v, v, s) && plethysm([2], v, s) == sym_tensor(2, v, s)"), "true");
+        assert_eq!(ev(&mut l, "`${dim([0,0,1], S(4))} ${dim([0,0,1], S_tilde(4))} ${dim([1,0], H(5))}`"), "14 15 30");
+        assert!(ev(&mut l, "H(4)").contains("sl(2|2)"));
+        assert!(ev(&mut l, "S_tilde(5)").contains("even n"));
+        assert!(ev(&mut l, "dim([0,0,1], s)").contains("integral weight"));
+        assert!(ev(&mut l, "from_part([1], S(4))").contains("W(n) only"));
+        assert_eq!(ev(&mut l, "let S = 5; S + 1"), "6");
     }
 
     #[test]

@@ -422,6 +422,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         <h3>Lie superalgebras</h3>
         <p><code>sl(2,1)</code>, <code>osp(3,2)</code>, <code>superalgebra("F(4)")</code>, <code>superalgebra("G(3)")</code> and <code>superalgebra("D(2,1;1/2)")</code> are the basic Lie superalgebras. Weights are those of <code>even_part(s)</code>; <code>from_kac_labels("[3/2,1]", s)</code> and <code>kac_labels(v, s)</code> convert Kac–Dynkin labels. <code>dim</code>, <code>sdim</code>, <code>is_typical</code>, <code>atypicality</code>, <code>branch</code>, <code>tensor</code>, <code>sym_tensor</code>, <code>alt_tensor</code>, <code>plethysm</code> and <code>rep_matrices</code> take a superalgebra as last argument, and <code>branch(v, t, s)</code> restricts to a superalgebra <code>t</code> inside <code>s</code>. <code>tensor</code> gives <em>composition factors</em>: the product need not be their direct sum. In diagrams, ⊗ is an odd root of length 0 and a black node an odd root of non-zero length.</p>
         <p><code>q(n)</code> is the queer superalgebra. Its representations belong to strict partitions: <code>from_part([3,1], q(4))</code> is a highest weight, and <code>to_part(p, q(4))</code> turns results back into partitions. <code>dim</code>, <code>branch</code>, <code>tensor</code> and the powers work as above; there are no matrices.</p>
+        <p><code>W(n)</code>, <code>S(n)</code>, <code>S_tilde(n)</code> and <code>H(n)</code> are the superalgebras of Cartan type: derivations of a Grassmann algebra. Weights are those of <code>degree_zero(s)</code>, that is <code>gl(n)</code>, <code>sl(n)</code> or <code>so(n)</code>. <code>dim</code>, <code>branch</code>, <code>tensor</code>, the powers and <code>kac_factors(v, s)</code> work; there are no matrices.</p>
 
         <h3>Clebsch–Gordan coefficients</h3>
         <p><code>clebsch_gordan(V, W, [1,1])</code> embeds <code>V(ν)</code> into <code>V⊗W</code> as an integer matrix (rows: <code>v_a⊗w_b</code> at <code>a·dim W + b</code>; columns: the basis of <code>rep_matrices(ν)</code>). For SU(2) with the usual normalisation, <code>cg_su2(2j1,2m1, 2j2,2m2, 2J,2M)</code> and <code>cg_su2_table(2j1, 2j2)</code> take <em>twice</em> the spins. <code>kron</code> and <code>kernel</code> are available too.</p>
@@ -713,7 +714,7 @@ kbd { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--
         const c = el('div', 'group-chip');
         c.append(el('span', 'name', v.value));
         if (v.diagram) c.append(renderSuperDynkin(v.diagram, v.value, { unit: 15, radius: 3.6, labels: false }));
-        c.append(el('span', 'facts', 'rank ' + v.rank + ' · dim ' + v.even_dim + '|' + v.odd_dim + ' · even part ' + v.even_part));
+        c.append(el('span', 'facts', 'rank ' + v.rank + ' · dim ' + v.even_dim + '|' + v.odd_dim + (v.even_part ? ' · even part ' + v.even_part : ' · degree 0: ' + v.degree_zero)));
         return c;
       }
       case 'superdiagram': return renderSuperDynkin(v.diagram, v.group, { unit: 34, radius: 6.5, labels: true });

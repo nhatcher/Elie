@@ -12,7 +12,7 @@ use crate::poly::Poly;
 use crate::{rep, symmetric, Entry};
 
 /// Which functor to apply.
-enum Functor<'a> {
+pub(super) enum Functor<'a> {
     Power { alt: bool, n: Entry },
     Schur(&'a [Entry]),
 }
@@ -27,13 +27,22 @@ impl Functor<'_> {
     }
 
     /// Apply it to a module of `g` with the given `ψ^k`.
-    fn apply(&self, g: &Group, psi: impl Fn(Entry) -> Result<Poly>) -> Result<Poly> {
+    pub(super) fn apply(&self, g: &Group, psi: impl Fn(Entry) -> Result<Poly>) -> Result<Poly> {
         let psi: Vec<Poly> = (1..=self.degree()?).map(psi).collect::<Result<_>>()?;
         match self {
             Functor::Power { alt, .. } => rep::sym_alt_from_adams(g, *alt, &psi),
             Functor::Schur(lambda) => rep::plethysm_from_adams(g, lambda, &psi),
         }
     }
+}
+
+/// `ψ^k` of a graded module, whose vectors have the parity of their degree,
+/// the last coordinate of `g`.
+pub(super) fn graded_adams(g: &Group, k: Entry, p: &Poly) -> Result<Poly> {
+    let odd = |e: &[Entry]| e[e.len() - 1] % 2 != 0;
+    // The degree is multiplied by k, too.
+    let signed = p.terms().map(|(e, c)| (e.to_vec(), if k % 2 == 0 && odd(e) { -c.clone() } else { c.clone() }));
+    rep::adams(g, k, &Poly::from_terms(p.nvars(), signed.collect::<Vec<_>>())?)
 }
 
 impl SuperAlgebra {
@@ -44,11 +53,7 @@ impl SuperAlgebra {
         }
         let even = p.terms().try_fold(Poly::zero(r + 1), |t, (v, c)| t.add_scaled(&self.graded_restriction(v)?, c))?;
         let g = self.graded_even_part();
-        let result = f.apply(&g, |k| {
-            // The degree is multiplied by k, too.
-            let signed = even.terms().map(|(e, c)| (e.to_vec(), if k % 2 == 0 && e[r] % 2 != 0 { -c.clone() } else { c.clone() }));
-            rep::adams(&g, k, &Poly::from_terms(r + 1, signed.collect::<Vec<_>>())?)
-        })?;
+        let result = f.apply(&g, |k| graded_adams(&g, k, &even))?;
         let result = result.map_terms(r + 1, |e| Ok([&e[..r], &[self.degree(e[r])]].concat()))?;
         self.forget_degree(&self.composition_factors(&result)?)
     }

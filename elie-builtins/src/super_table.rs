@@ -3,10 +3,10 @@
 use crate::registry::{Builtin, Registry, Session};
 use crate::table::{add, boolean, check_entries, entries, generator, int, MAX_DENSE_DIM};
 use crate::value::{Type, Value};
-use elie::superalgebra::{clebsch, Embedding, Family, SuperModule};
-use elie::{Entry, Integer, LieError, Matrix, Poly, QueerAlgebra, Rational, Result, SparseMatrix, SuperAlgebra};
+use elie::superalgebra::{clebsch, CartanKind, Embedding, Family, SuperModule};
+use elie::{CartanAlgebra, Entry, Integer, LieError, Matrix, Poly, QueerAlgebra, Rational, Result, SparseMatrix, SuperAlgebra};
 
-use Type::{Grp as G, Int as I, Mat as M, Pol as P, Queer as Q, SRep as R, Sup as S, Tex as T, Vec as V};
+use Type::{Cartan as C, Grp as G, Int as I, Mat as M, Pol as P, Queer as Q, SRep as R, Sup as S, Tex as T, Vec as V};
 
 /// Largest dimension for which `rep_matrices` builds a module of a
 /// superalgebra.
@@ -139,6 +139,7 @@ fn basis_text(m: &SuperModule) -> String {
 pub(crate) fn register(r: &mut Registry) {
     basic(r);
     queer(r);
+    cartan_type(r);
 }
 
 fn basic(r: &mut Registry) {
@@ -318,4 +319,56 @@ fn queer(r: &mut Registry) {
     add!(r, "alt_tensor", [I, P, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().sym_alt_tensor(true, a[0].as_entry()?, a[1].as_pol())?);
     add!(r, "plethysm", [V, V, Q] -> P, false, "Composition factors of the Schur functor S^lambda of an irreducible representation, up to exchange of even and odd.", |_s, a| a[2].as_queer().plethysm(a[0].as_vec(), &Poly::x(a[1].as_vec()))?);
     add!(r, "plethysm", [V, P, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().plethysm(a[0].as_vec(), a[1].as_pol())?);
+}
+
+fn cartan_type(r: &mut Registry) {
+    fn new(kind: CartanKind, n: &Value) -> Result<CartanAlgebra> {
+        CartanAlgebra::new(kind, n.as_usize()?)
+    }
+    r.set_category("Superalgebras of Cartan type");
+    add!(r, "W", [I] -> C, false, "The superalgebra W(n) of all derivations of the Grassmann algebra in n variables.", |_s, a| new(CartanKind::W, &a[0])?);
+    add!(r, "S", [I] -> C, false, "The subalgebra S(n) of W(n) of derivations with divergence 0.", |_s, a| new(CartanKind::S, &a[0])?);
+    add!(r, "S_tilde", [I] -> C, false, "The deformation S~(n) of S(n), for even n: the derivations preserving the volume form with density 1 + xi_1 .. xi_n.", |_s, a| new(CartanKind::SDeformed, &a[0])?);
+    add!(r, "H", [I] -> C, false, "The simple superalgebra H(n) of Hamiltonian derivations of the Grassmann algebra, n >= 5.", |_s, a| new(CartanKind::H, &a[0])?);
+    add!(r, "==", [C, C] -> I, false, "Equality.", |_s, a| boolean(a[0] == a[1]));
+    add!(r, "!=", [C, C] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+    add!(r, "degree_zero", [C] -> G, false, "The subalgebra of degree 0: gl(n) as A(n-1)T1, sl(n) or so(n). Weights are weights of this group; for W(n) the last component is the trace.", |_s, a| a[0].as_cartan().degree_zero().clone());
+    add!(r, "dim", [C] -> I, false, "Dimension of the superalgebra.", |_s, a| {
+        let (even, odd) = a[0].as_cartan().dimensions();
+        int((even + odd) as Entry)
+    });
+    add!(r, "sdim", [C] -> I, false, "Superdimension: even minus odd dimension.", |_s, a| {
+        let (even, odd) = a[0].as_cartan().dimensions();
+        int(even as Entry - odd as Entry)
+    });
+    add!(r, "from_part", [V, C] -> V, false, "The weight of W(n) with components l_1, .., l_n; missing ones are 0.", |_s, a| a[1].as_cartan().from_partition(a[0].as_vec())?);
+    add!(r, "from_part", [P, C] -> P, false, "The same for all exponents of a polynomial.", |_s, a| {
+        let c = a[1].as_cartan();
+        a[0].as_pol().map_terms(c.n(), |e| c.from_partition(e))?
+    });
+    add!(r, "to_part", [V, C] -> V, false, "The components l_1, .., l_n of a weight of W(n).", |_s, a| a[1].as_cartan().to_partition(a[0].as_vec())?);
+    add!(r, "to_part", [P, C] -> P, false, "The same for all exponents of a polynomial.", |_s, a| {
+        let c = a[1].as_cartan();
+        a[0].as_pol().map_terms(c.n(), |e| c.to_partition(e))?
+    });
+    add!(r, "is_typical", [V, C] -> I, false, "Whether the Kac module with this highest weight is irreducible.", |_s, a| boolean(a[1].as_cartan().is_typical(a[0].as_vec())?));
+    add!(r, "dim", [V, C] -> I, false, "Dimension of the irreducible representation.", |_s, a| a[1].as_cartan().dim(a[0].as_vec())?);
+    add!(r, "dim", [P, C] -> I, false, "Dimension of a sum of irreducible representations.", |_s, a| sum(a[0].as_pol(), |v| a[1].as_cartan().dim(v))?);
+    add!(r, "sdim", [V, C] -> I, false, "Superdimension of the irreducible representation; the highest weight vector is even.", |_s, a| a[1].as_cartan().sdim(a[0].as_vec())?);
+    add!(r, "branch", [V, C] -> P, false, "Restriction of the irreducible representation to the subalgebra of degree 0.", |_s, a| a[1].as_cartan().branch(a[0].as_vec())?);
+    add!(r, "branch", [V, C, I] -> P, false, "The same for the vectors d steps below the top.", |_s, a| a[1].as_cartan().branch_degree(a[0].as_vec(), a[2].as_entry()?)?);
+    add!(r, "kac_factors", [V, C] -> P, false, "Composition factors of the Kac module with this highest weight.", |_s, a| a[1].as_cartan().kac_factors(a[0].as_vec())?);
+    add!(r, "adjoint", [C] -> P, false, "The adjoint representation.", |_s, a| Poly::x(&a[0].as_cartan().adjoint()));
+    add!(r, "contragr", [V, C] -> V, false, "The highest weight of the dual representation.", |_s, a| {
+        let dual = a[1].as_cartan().contragredient(&Poly::x(a[0].as_vec()))?;
+        dual.terms().next().expect("irreducible").0.to_vec()
+    });
+    add!(r, "tensor", [V, V, C] -> P, false, "Composition factors of the tensor product.", |_s, a| a[2].as_cartan().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
+    add!(r, "tensor", [P, P, C] -> P, false, "The same for two representations given by their composition factors.", |_s, a| a[2].as_cartan().tensor(a[0].as_pol(), a[1].as_pol())?);
+    add!(r, "sym_tensor", [I, V, C] -> P, false, "Composition factors of the n-th symmetric power; the highest weight vector is even.", |_s, a| a[2].as_cartan().sym_alt_tensor(false, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "sym_tensor", [I, P, C] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_cartan().sym_alt_tensor(false, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "alt_tensor", [I, V, C] -> P, false, "Composition factors of the n-th exterior power; the highest weight vector is even.", |_s, a| a[2].as_cartan().sym_alt_tensor(true, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "alt_tensor", [I, P, C] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_cartan().sym_alt_tensor(true, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "plethysm", [V, V, C] -> P, false, "Composition factors of the Schur functor S^lambda of an irreducible representation.", |_s, a| a[2].as_cartan().plethysm(a[0].as_vec(), &Poly::x(a[1].as_vec()))?);
+    add!(r, "plethysm", [V, P, C] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_cartan().plethysm(a[0].as_vec(), a[1].as_pol())?);
 }

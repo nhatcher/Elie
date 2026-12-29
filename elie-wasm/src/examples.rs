@@ -717,6 +717,27 @@ for k in 2..=4 {
 to_part(branch(from_part([3,1], s), s), s)",
     },
     Example {
+        title: "Vector fields on a Grassmann algebra",
+        category: "Superalgebras",
+        description: "Representations of W(n), S(n) and H(n).",
+        code: "// W(n) consists of the derivations of the Grassmann algebra in n variables.
+let s = W(4);
+print(`${s}: dimension ${dim(s)}, degree 0: ${degree_zero(s)}`);
+// The Grassmann algebra is not irreducible. Its dual, K(0), has a
+// quotient of dimension 1 and a submodule.
+let zero = from_part([0], s);
+print(`K(0) = ${to_part(kac_factors(zero, s), s)}`);
+// The next ones are differential forms, which make up the de Rham complex.
+for k in 1..=4 {
+    let v = from_part([0, 0, 0, -k], s);
+    print(`k = ${k}: dimension ${dim(v, s)}, Kac module ${to_part(kac_factors(v, s), s)}`);
+}
+// The smallest non-trivial representation of each algebra of Cartan type
+for t in [S(6), S_tilde(6)] { print(`${t}: ${dim([0,0,0,0,1], t)}`); }
+print(`${H(6)}: ${dim([1,0,0], H(6))}`);
+tensor([1,0,0], [1,0,0], H(6))",
+    },
+    Example {
         title: "Your own functions",
         category: "Programming",
         description: "Rhai functions using LiE built-ins.",

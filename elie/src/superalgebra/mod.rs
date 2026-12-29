@@ -14,6 +14,7 @@
 //! (hep-th/9607161). Other references, and a misprint in its dimension formula
 //! for `F(4)`, are in `SUPERALGEBRAS.md`, sections 8 and 9.
 
+mod cartan;
 mod characters;
 pub mod clebsch;
 mod defect_one;
@@ -29,6 +30,7 @@ mod tensor;
 mod verify;
 mod weights;
 
+pub use cartan::{CartanAlgebra, CartanKind};
 pub use diagram::{Bond, Dynkin, NodeKind};
 pub use module::{SuperModule, SuperWeightSpace};
 pub use queer::{QueerAlgebra, MAX_QUEER_N};

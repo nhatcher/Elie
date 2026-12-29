@@ -136,6 +136,7 @@ pub fn format(v: &Value) -> String {
         Value::Rep(r) => format_rep(r),
         Value::Sup(s) => s.to_string(),
         Value::Queer(q) => q.to_string(),
+        Value::Cartan(c) => c.to_string(),
         Value::SRep(m) => format_srep(m),
         Value::Void => String::new(),
     }

@@ -3,7 +3,7 @@
 Design notes for the basic Lie superalgebras: `sl(m|n)`,
 `osp(M|2n)`, `D(2,1;α)`, `F(4)` and `G(3)`, and for `q(n)`. The main
 reference is the *Dictionary on Lie Superalgebras* [FSS] ("the Dictionary").
-References are in section 9, and misprints found in them in section 8.
+References are in section 10, and misprints found in them in section 9.
 
 ## 1. What is different from Lie algebras
 
@@ -104,6 +104,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `restriction.rs` | embeddings of superalgebras, restriction |
 | `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
 | `defect_one.rs` | atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` |
+| `queer.rs`, `cartan.rs` | `q(n)` (section 7); Cartan type (section 8) |
 
 The built-ins are in `elie-builtins/src/super_table.rs`. Timings of the
 construction: `cargo run --release --example super_bench`. It depends on the
@@ -151,7 +152,7 @@ to 25 s. Characters do not need it: the same
   relations with their extra ones for isotropic roots, supertraces, and that
   the Casimir element is a scalar.
 
-The Dictionary's formula for `F(4)` has a misprint; see section 8.
+The Dictionary's formula for `F(4)` has a misprint; see section 9.
 
 **Limits of these tests:** beyond the sizes above, characters rest on the
 published formulas. No other program was available to compare with.
@@ -165,7 +166,6 @@ published formulas. No other program was available to compare with.
 | `P(n)` (strange) | No invariant even form; the roots are not symmetric. Its character theory is recent |
 | `Q(n)` as a simple algebra | Only `q(n)` (section 7), which contains the identity and has the odd trace |
 | `psl(n\|n)` as its own type | Use `sl(n\|n)`: its modules of charge 0 |
-| Cartan type: `W(n)`, `S(n)`, `S~(n)`, `H(n)` | The gradings are not symmetric; no Cartan matrix |
 | Direct sums of superalgebras | No product type as there is for groups |
 | Affine superalgebras, real forms | Out of scope |
 
@@ -175,6 +175,7 @@ published formulas. No other program was available to compare with.
 |---|---|
 | `sl(m\|n)`, `osp(M\|2n)` | `m+n ≤ 40`; for `osp`, `M+n ≤ 40` |
 | `q(n)` | `n ≤ 12` |
+| `W(n)`, `S(n)`, `S~(n)`, `H(n)` | `n ≤ 16`; atypical weights `a ε_1`, `-a ε_n` up to `a = 500` |
 | Characters of `sl(m\|n)` | 200 000 Kac modules in the sum, 1 000 000 terms at any step; refused within seconds |
 | Typical characters of the others | 2 000 000 terms in the product over the odd roots, reached well before `M+n = 40`; the same holds for atypical characters of `osp(M\|2n)` |
 | `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond. Entries must fit in 64 bits, also in intermediate steps: `G(3)` `[3,0,2]`, dimension 6335, stops with an overflow error after minutes |
@@ -192,6 +193,9 @@ limit.
   commuting torus are covered).
 - Infinite-dimensional modules (Verma modules, unitary modules).
 - Irrational labels or `α`; non-integral weights of `q(n)`.
+- For Cartan type: matrices, restriction to other superalgebras,
+  Clebsch-Gordan embeddings, non-integral traces for `W(n)`, and the central
+  or outer extensions of `H(n)`.
 - Matrices for `q(n)`, and the distinction between modules of `q(n)` that
   differ by exchanging even and odd.
 
@@ -228,7 +232,54 @@ largest take two minutes and are ignored by default:
 `cargo test --release -p elie explicit -- --ignored`. Tensor powers of `V` are compared
 with Schur's hook formula for shifted tableaux.
 
-## 8. Misprints in the sources
+## 8. Cartan type: `W(n)`, `S(n)`, `S~(n)`, `H(n)`
+
+`W(n)` consists of the derivations of the Grassmann algebra `Λ(n)`; `S(n)` of
+those with divergence 0; `H(n)` of the Hamiltonian ones (the simple algebra,
+of dimension `2^n - 2`). They are graded, `g = g_{-1} + g_0 + g_1 + ..`, with
+`g_0` equal to `gl(n)`, `sl(n)` and `so(n)`. The even part is not reductive,
+so weights are weights of `g_0`. `H(4)` is `sl(2|2)` modulo its centre, and is
+refused. The type is `CartanAlgebra` (`cartan.rs`).
+
+- **Modules.** `L(λ)` is the irreducible quotient of the Kac module
+  `K(λ) = Λ(g_{-1}) ⊗ V(λ)`, of dimension `2^n dim V(λ)`: `λ` is the highest
+  weight of the vectors killed by `g_1 + g_2 + ..`.
+- **Typical weights.** `K(λ)` is irreducible unless `λ` is `-a ε_n` or
+  `ε_1 + .. + ε_n + a ε_1` for `W(n)`, `a ε_1` or `-a ε_n` for `S(n)`, and
+  `a ε_1` for `H(n)`, with `a ≥ 0` [S].
+- **Atypical characters** follow from the composition factors of the Kac
+  modules [BL, S, Sh], listed in [DSY], by recursion on `a`. For `W(n)` they
+  are the kernels of the de Rham complex and its dual. The formulas are in
+  the comment of `graded_restriction`.
+- **Composition factors** of tensor products and powers: characters are graded
+  by the degree. Vectors of the smallest degree belong to the tops, which
+  gives the factors one after the other.
+- **`S~(n)`**, `n` even, preserves the volume form with density
+  `1 + ξ_1..ξ_n`. It is filtered, not graded, with associated graded algebra
+  `S(n)`, and [S] and [DSY] do not treat it. We argue as follows. For a
+  submodule `N` of a module of `W(n)`, the leading terms of `N` form a
+  submodule for `S(n)`. So modules that are irreducible for `S(n)` are
+  irreducible for `S~(n)`. That leaves the two modules of `W(n)` of dimension
+  `2^n - 1`, which for `S(n)` have a trivial factor: `Λ(n)` modulo constants and
+  its dual. For `S~(n)` they are irreducible. An invariant vector would be
+  `ξ_1..ξ_n` modulo constants, which is not invariant; and an invariant
+  functional on `Λ(n)` is a multiple of the integral with that density, which
+  is not 0 on constants. Hence the irreducible modules are the restrictions
+  of those of `W(n)`; for the trivial weight, of `L(0)`. The weight `a ε_1`,
+  `a ≥ 1`, stands for `ε_1 + .. + ε_n + a ε_1` of `W(n)`. Without the
+  grading, composition factors are found from the largest weights: these
+  are different for different irreducible modules.
+
+**Tests.** Irreducible modules are constructed inside tensor fields
+`Λ(n) ⊗ V`, with explicit operators modulo a prime, whose brackets are
+checked. Characters and typicality agree for all small `V` of `W(2)`, `W(3)`,
+`W(4)`, `S(3)`, `S(4)`, `H(5)`, `H(6)`, and with `--ignored` also `W(5)`, `S(5)`,
+`H(7)` and larger `V`. For `S~(4)`, modules of `W(4)` are checked to stay
+irreducible. Dimensions of tensor products, `V⊗V` and `V⊗V⊗V` against
+powers, and double duals are checked for 9 algebras. Beyond `n = 7` characters
+rest on the published results, and for `S~(n)`, `n ≥ 6`, on the argument above.
+
+## 9. Misprints in the sources
 
 These were found by comparing the printed text with modules constructed from
 explicit matrices. They concern the arXiv versions named here; the published
@@ -298,7 +349,7 @@ versions, and any errata, were not consulted.
    characteristic, `L(λ_2) - L(λ_1)` for one and the opposite for the other.
    Tests: `defect_one.rs`.
 
-## 9. References
+## 10. References
 
 Basic superalgebras:
 
@@ -335,6 +386,23 @@ Basic superalgebras:
   *Character formulas for irreducible modules of the Lie superalgebras
   sl(m|n)*, J. Math. Phys. 31 (1990), 2278-2304. See also their work on singly
   atypical modules, whose character omits the atypical root.
+
+Cartan type:
+
+- **[K1]**, above. Definitions; irreducible modules as quotients of `K(λ)`.
+- **[BL]** I. N. Bernstein, D. A. Leites, *Irreducible representations of
+  finite-dimensional Lie superalgebras of type W*, Selecta Math. Soviet. 3
+  (1983/84), 63-68.
+- **[Sh]** A. V. Shapovalov, *Invariant differential operators and irreducible
+  representations of finite dimensional Hamiltonian and Poisson Lie
+  superalgebras*, Serdica 7 (1981), 337-342.
+- **[S]** V. Serganova, *On representations of Cartan type Lie superalgebras*,
+  Amer. Math. Soc. Transl. 213 (2005), 223-239.
+- **[DSY]** F. Duan, B. Shu, Y. Yao, *Parabolic BGG categories and their block
+  decomposition for Lie superalgebras of Cartan type*,
+  [1908.06251](https://arxiv.org/abs/1908.06251). Appendix B lists the
+  composition factors of Kac modules, after [S]. This is the source we read;
+  [BL], [Sh] and [S] are cited through it.
 
 The queer superalgebra:
 
