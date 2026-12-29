@@ -26,7 +26,7 @@
 //! powers of the odd one, and span a lattice stable under all of these and
 //! under the `e_i`; so the matrices are integral.
 
-use super::{common_denominator, Family, SuperAlgebra};
+use super::{common_denominator, SuperAlgebra};
 use crate::entry;
 use crate::error::{invalid, LieError, Result};
 use crate::integer::Integer;
@@ -71,10 +71,8 @@ impl SuperModule {
     /// dimension exceeds `max_dim`.
     pub fn new(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<SuperModule> {
         s.check_highest_weight(v)?;
-        // Refuse at once where a formula gives the dimension.
-        if (matches!(s.family(), Family::Sl { .. } | Family::Osp { .. }) || s.is_typical(v)?)
-            && s.dim(v).is_ok_and(|d| d > Integer::from(max_dim))
-        {
+        // Refuse at once if the formula for the dimension says so.
+        if s.dim(v).is_ok_and(|d| d > Integer::from(max_dim)) {
             return too_large(s, v, max_dim);
         }
         Builder::new(s, v)?.build(max_dim)

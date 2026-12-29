@@ -1,4 +1,4 @@
-//! Times atypical characters of `sl(m|n)` and `osp(M|2n)`.
+//! Times atypical characters.
 use elie::SuperAlgebra;
 use std::time::Instant;
 
@@ -22,6 +22,11 @@ fn main() {
         ("osp(9|8)", &[0, 0, 0, 0, 0, 0, 1, 1]),
         ("osp(10|10)", &[0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
         ("osp(3|2)", &[400, 199]),
+        ("D(2,1;1)", &[40, 76, 0]),
+        ("F(4)", &[4, 0, 1, 0]),
+        ("F(4)", &[4, 0, 9, 0]),
+        ("G(3)", &[3, 0, 2]),
+        ("G(3)", &[3, 0, 20]),
     ];
     // One thread per case; each prints when it is done.
     std::thread::scope(|scope| {

@@ -15,9 +15,6 @@ use crate::poly::{Poly, PolyAccumulator};
 use crate::rep;
 use crate::Entry;
 
-/// Largest dimension of a module constructed in order to find its character.
-pub const MAX_CONSTRUCTED_DIM: usize = 20_000;
-
 /// Largest number of terms of the product over the odd roots.
 const MAX_PRODUCT_TERMS: usize = 2_000_000;
 
@@ -47,7 +44,7 @@ impl SuperAlgebra {
         if matches!(self.family(), Family::Osp { .. }) {
             return self.osp_restriction(v);
         }
-        self.module_restriction(&SuperModule::new(self, v, MAX_CONSTRUCTED_DIM)?)
+        self.defect_one_restriction(v)
     }
 
     /// `alt_dom(X^v ∏_β (1 + X^{-β}))` over the positive odd roots other than

@@ -189,11 +189,9 @@ let V = rep_matrices(v, s);              // integer matrices
   all matrices are integral.
 - **`sl(n|n)`** includes its centre; `adjoint` gives the adjoint
   representation of the simple quotient.
-- **Speed.** `dim`, `branch` and `tensor` use formulas for `sl(m|n)`, `osp(M|2n)`
-  and all typical representations. Atypical ones of `D(2,1;α)`, `F(4)` and
-  `G(3)` are constructed (up to dimension 20 000), which takes tens of seconds or minutes
-  when weights have multiplicities near 100 or more. So does `rep_matrices`
-  for every superalgebra.
+- **Speed.** `dim`, `branch` and `tensor` use formulas. `rep_matrices`
+  constructs the representation, which takes tens of seconds or minutes when
+  weights have multiplicities near 100 or more.
 
 References, and misprints found in them, are in
 [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md#9-references).

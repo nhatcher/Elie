@@ -55,8 +55,14 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    Euler characteristics `E(μ)`; the coefficients are sums of signs over paths
    of "legal" and "exceptional" moves from `μ` to `λ`. The character of `E(μ)`
    is as in 2, without the odd roots of the *tail* of `μ`.
-6. **`D(2,1;α)`, `F(4)`, `G(3)`**: construct the module, one weight space at a time, as
-   `representation.rs` does. A vector below the top is zero exactly when all
+6. **`D(2,1;α)`, `F(4)`, `G(3)`**: the atypicality is at most 1. Let `E` be the
+   expression in 2 and `F` the same without the factor of the atypical root
+   `β`. Let `s` be the reflection in the even root that is not simple. If
+   `λ' < λ` are highest weights with `λ+ρ = s(λ'+ρ)`, then `L(λ) = (E+F)/2` and
+   `L(λ') = F/2`. For all other weights `L(λ) = F` [M]. (For `D(2,1;α)`, which
+   [M] does not treat, this rests on the tests in section 5.)
+7. **Construction of modules**, for matrices and as a check: one weight space
+   at a time, as `representation.rs` does. A vector below the top is zero exactly when all
    raising operators kill it, which needs no character formula. The rank of
    each weight space is certified exactly (a lower bound modulo a prime, an
    upper bound over ℤ).
@@ -64,7 +70,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    When the chosen vectors do not generate the integral lattice, a Hermite
    form is taken *relative to them* and the basis is LLL-reduced. Without
    this the entries grow with depth and overflow (`G(3)` `[4,1,0]`).
-7. **Tensor products**: multiply the `G0`-characters and strip irreducible
+8. **Tensor products**: multiply the `G0`-characters and strip irreducible
    characters from the top.
 
 ## 4. Code
@@ -77,12 +83,13 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
 | `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
+| `defect_one.rs` | atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` |
 
 The built-ins are in `elie-builtins/src/super_table.rs`. Timings of the
 construction: `cargo run --release --example super_bench`. It depends on the
 largest weight multiplicity more than on the dimension: `sl(3|3)`, dimension
 7188, multiplicity 56: 1 to 2 s; `F(4)`, dimension 5883, multiplicity 87: 14
-to 25 s. Characters of `sl(m|n)` and `osp(M|2n)` do not need it: the same
+to 25 s. Characters do not need it: the same
 `sl(3|3)` module takes 2 ms, and one of `osp(6|6)` of dimension 1977512 takes
 33 ms (`cargo run --release --example character_bench`).
 
@@ -101,6 +108,12 @@ to 25 s. Characters of `sl(m|n)` and `osp(M|2n)` do not need it: the same
 - **Translation** for `osp(M|2n)`: `L(λ) ⊗ V` projected to another block that
   is not more atypical must be irreducible or 0. This is checked for the block
   of the trivial module of 7 algebras, up to atypicality 3.
+- **`D(2,1;α)`, `F(4)`, `G(3)`:** atypical characters are compared with all
+  constructed modules up to dimension 300 to 600 (five values of `α`), and
+  with ten more, up to dimension 5883 for `F(4)` and 3710 for `G(3)`
+  (`--ignored`); with
+  those of `osp(4|2)` for `D(2,1;1)`, labels up to 14; and the
+  superdimensions with those in [M].
 - **Consistency:** dimensions and superdimensions of tensor products; the
   restriction to `G0` of every constructed module.
 - **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
@@ -109,10 +122,8 @@ to 25 s. Characters of `sl(m|n)` and `osp(M|2n)` do not need it: the same
 
 The Dictionary's formula for `F(4)` has a misprint; see section 8.
 
-**Not tested independently:** atypical characters of `D(2,1;α)`, `F(4)`
-and `G(3)` beyond small known cases.
-They rest on the construction and its checks. No other program was available
-to compare with.
+**Limits of these tests:** beyond the sizes above, characters rest on the
+published formulas. No other program was available to compare with.
 
 ## 6. Not covered, and limits
 
@@ -135,8 +146,7 @@ to compare with.
 | `q(n)` | `n ≤ 12` |
 | Characters of `sl(m\|n)` | 200 000 Kac modules in the sum, 1 000 000 terms at any step; refused within seconds |
 | Typical characters of the others | 2 000 000 terms in the product over the odd roots, reached well before `M+n = 40`; the same holds for atypical characters of `osp(M\|2n)` |
-| Atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` | the module is constructed: dimension 20 000 |
-| `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond |
+| `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond. Entries must fit in 64 bits, also in intermediate steps: `G(3)` `[3,0,2]`, dimension 6335, stops with an overflow error after minutes |
 | Mixed-sign atypical weights of `q(n)` | a sum over 20 000 weights |
 | `simple_systems` | 5 000 systems |
 
@@ -249,6 +259,15 @@ versions, and any errata, were not consulted.
    right. The constructed modules `L_μ` (dimension 2379) and `L_λ` (14700)
    agree with the corrected `D`. Tests: `osp_tests.rs`.
 
+5. **[M], theorems 2.6 and 10.6, 1309.0418v1: the special weights.** Formula
+   (2), with `(2 + e^{-α})/2`, is stated for both special weights `λ_1`, `λ_2`
+   of a block. It is right only for the **larger** one. For the smaller one,
+   formula (1) divided by 2 holds. For the trivial module of `F(4)`, formula
+   (2) gives `(3 L(λ_1) - L(λ_2))/2`, where `L(λ_2)` has dimension 769. The
+   proof finds the sum of the two characters; what differs is the Euler
+   characteristic, `L(λ_2) - L(λ_1)` for one and the opposite for the other.
+   Tests: `defect_one.rs`.
+
 ## 9. References
 
 Basic superalgebras:
@@ -278,6 +297,10 @@ Basic superalgebras:
 - **[GS2]** C. Gruson, V. Serganova, *Bernstein-Gel'fand-Gel'fand reciprocity
   and indecomposable projective modules for classical algebraic supergroups*,
   [1111.6959](https://arxiv.org/abs/1111.6959). Used for the conventions.
+- **[M]** L. Martirosyan, *The representation theory of the exceptional Lie
+  superalgebras F(4) and G(3)*, 2013,
+  [1309.0418](https://arxiv.org/abs/1309.0418). Atypical characters and
+  superdimensions.
 - **[VHKT]** J. Van der Jeugt, J. W. B. Hughes, R. C. King, J. Thierry-Mieg,
   *Character formulas for irreducible modules of the Lie superalgebras
   sl(m|n)*, J. Math. Phys. 31 (1990), 2278-2304. See also their work on singly

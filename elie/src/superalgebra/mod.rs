@@ -15,6 +15,7 @@
 //! for `F(4)`, are in `SUPERALGEBRAS.md`, sections 8 and 9.
 
 mod characters;
+mod defect_one;
 mod diagram;
 mod kac;
 mod module;
@@ -25,7 +26,6 @@ mod tensor;
 mod verify;
 mod weights;
 
-pub use characters::MAX_CONSTRUCTED_DIM;
 pub use diagram::{Bond, Dynkin, NodeKind};
 pub use module::{SuperModule, SuperWeightSpace};
 pub use queer::{QueerAlgebra, MAX_QUEER_N};
