@@ -48,6 +48,7 @@ pub mod rep;
 pub mod representation;
 pub mod sparse;
 pub mod subgroups;
+pub mod superalgebra;
 pub mod symmetric;
 pub mod weyl;
 
@@ -58,3 +59,4 @@ pub use ordering::Order;
 pub use poly::{Poly, PolyAccumulator};
 pub use rational::Rational;
 pub use sparse::SparseMatrix;
+pub use superalgebra::SuperAlgebra;
