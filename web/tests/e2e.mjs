@@ -166,6 +166,8 @@ await page.screenshot({ path: out + '/representation.png' });
 o = await run('osp(3,2)');
 const sup = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [c.querySelectorAll('.group-chip .dk-node').length, c.querySelectorAll('.group-chip .dk-cross').length]; });
 check('superalgebra chip', sup[0] === 2 && sup[1] === 1 && o.includes('6|6') && o.includes('A1A1'), JSON.stringify(sup) + ' ' + o);
+o = await run('q(3)');
+check('q(n) chip', o.includes('q(3)') && o.includes('9|9') && o.includes('A2T1'), o);
 o = await run('diagram(osp(4,4))');
 const supDiagram = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [c.querySelectorAll('.dynkin .dk-node').length, c.querySelectorAll('.dk-bond').length, c.querySelectorAll('.dk-cross').length]; });
 check('superalgebra diagram drawn', supDiagram.join() === '4,3,1' && o.includes('osp(4|4)'), JSON.stringify(supDiagram) + ' ' + o);

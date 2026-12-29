@@ -121,12 +121,10 @@ of sections 1-3 applies. It is a separate type, `QueerAlgebra` (`queer.rs`).
   which in general is not defined over the rationals: for `λ = (2,1)` it
   needs `√-2`.
 
-| Phase | Content |
-|---|---|
-| 1 | Weights, characters, dimensions |
-| 2 | Tensor products |
-| 3 | Built-ins, notebook, documentation |
+- **Tensor products** of polynomial modules are direct sums; modules are
+  taken up to exchange of even and odd.
 
 **Tests.** `P_λ(1^n)` is compared with a count of shifted tableaux, and
 dimensions with those of modules generated inside `V^⊗a ⊗ V*^⊗b` by explicit
-matrices modulo a prime.
+matrices modulo a prime. Tensor powers of `V` are compared with
+Schur's hook formula for shifted tableaux.

@@ -656,6 +656,24 @@ for parity in 0..2 {
 p",
     },
     Example {
+        title: "Schur P-functions and q(n)",
+        category: "Superalgebras",
+        description: "Tensor powers of the defining representation of q(4).",
+        code: "// Representations of the queer superalgebra q(n) belong to partitions
+// with distinct parts. Their characters are Schur P-functions, up to a
+// power of 2.
+let s = q(4);
+let v = from_part([1], s);
+print(`${s} acts on V of dimension ${dim(v, s)}`);
+let t = X(v);
+for k in 2..=4 {
+    t = tensor(t, X(v), s);
+    print(`V^${k} = ${to_part(t, s)}   (${dim(t, s)} = 8^${k})`);
+}
+// 2 P_[3,1] in Schur functions
+to_part(branch(from_part([3,1], s), s), s)",
+    },
+    Example {
         title: "Your own functions",
         category: "Programming",
         description: "Rhai functions using LiE built-ins.",

@@ -54,6 +54,7 @@ fn src(v: &Value) -> String {
         Value::Grp(g) => g.to_string(),
         Value::Tex(t) => format!("{t:?}"),
         Value::Rep(r) => format!("rep_matrices({}, {})", src(&Value::Vec(r.highest_weight().to_vec())), r.group()),
+        Value::Queer(q) => q.to_string(),
         Value::Sup(s) => format!("superalgebra(\"{s}\")"),
         Value::SRep(m) => format!("rep_matrices({}, superalgebra(\"{}\"))", src(&Value::Vec(m.highest_weight().to_vec())), m.algebra()),
         Value::Void => "()".into(),

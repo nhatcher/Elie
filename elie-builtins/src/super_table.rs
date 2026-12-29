@@ -4,9 +4,9 @@ use crate::registry::{Builtin, Registry, Session};
 use crate::table::{add, boolean, entries, generator, int, MAX_DENSE_DIM};
 use crate::value::{Type, Value};
 use elie::superalgebra::{Family, SuperModule};
-use elie::{Entry, Integer, LieError, Matrix, Poly, Rational, Result, SparseMatrix, SuperAlgebra};
+use elie::{Entry, Integer, LieError, Matrix, Poly, QueerAlgebra, Rational, Result, SparseMatrix, SuperAlgebra};
 
-use Type::{Grp as G, Int as I, Mat as M, Pol as P, SRep as R, Sup as S, Tex as T, Vec as V};
+use Type::{Grp as G, Int as I, Mat as M, Pol as P, Queer as Q, SRep as R, Sup as S, Tex as T, Vec as V};
 
 /// Largest dimension for which `rep_matrices` builds a module of a
 /// superalgebra.
@@ -102,6 +102,11 @@ fn basis_text(m: &SuperModule) -> String {
 }
 
 pub(crate) fn register(r: &mut Registry) {
+    basic(r);
+    queer(r);
+}
+
+fn basic(r: &mut Registry) {
     r.set_category("Superalgebras");
     add!(r, "superalgebra", [T] -> S, false, "Basic Lie superalgebra from its name: \"sl(2|1)\", \"osp(3|2)\", \"D(2,1;1/2)\", \"F(4)\", \"G(3)\".", |_s, a| a[0].as_tex().parse::<SuperAlgebra>()?);
     add!(r, "superalgebra", [T, I] -> S, false, "The same, with charges (the last coordinate of weights, for sl(m|n) and osp(2|2n)) counted in units of 1/d.", |_s, a| {
@@ -204,4 +209,42 @@ pub(crate) fn register(r: &mut Registry) {
     });
     add!(r, "==", [R, R] -> I, false, "Equality (same superalgebra and highest weight).", |_s, a| boolean(a[0] == a[1]));
     add!(r, "!=", [R, R] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+}
+
+/// The superalgebra `q(n)`.
+fn queer(r: &mut Registry) {
+    r.set_category("The superalgebra q(n)");
+    add!(r, "q", [I] -> Q, false, "The queer superalgebra q(n): matrices (A B; B A) of gl(n|n).", |_s, a| QueerAlgebra::new(a[0].as_usize()?)?);
+    add!(r, "==", [Q, Q] -> I, false, "Equality.", |_s, a| boolean(a[0] == a[1]));
+    add!(r, "!=", [Q, Q] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+    add!(r, "even_part", [Q] -> G, false, "The even part gl(n), as A(n-1)T1. Weights of q(n) are written as weights of this group; the last component is the trace.", |_s, a| a[0].as_queer().even_part().clone());
+    add!(r, "Lie_rank", [Q] -> I, false, "The number n.", |_s, a| int(a[0].as_queer().n() as Entry));
+    add!(r, "dim", [Q] -> I, false, "Dimension of the superalgebra (even plus odd): 2n^2.", |_s, a| {
+        let (even, odd) = a[0].as_queer().dimensions();
+        int((even + odd) as Entry)
+    });
+    add!(r, "sdim", [Q] -> I, false, "Superdimension of the superalgebra: 0.", |_s, a| {
+        let (even, odd) = a[0].as_queer().dimensions();
+        int(even as Entry - odd as Entry)
+    });
+    add!(r, "from_part", [V, Q] -> V, false, "The weight of q(n) with components l_1, .., l_n; missing ones are 0.", |_s, a| a[1].as_queer().from_partition(a[0].as_vec())?);
+    add!(r, "from_part", [P, Q] -> P, false, "The same for each exponent.", |_s, a| {
+        let q = a[1].as_queer();
+        a[0].as_pol().map_terms(q.n(), |e| q.from_partition(e))?
+    });
+    add!(r, "to_part", [V, Q] -> V, false, "The components l_1, .., l_n of a weight of q(n).", |_s, a| a[1].as_queer().to_partition(a[0].as_vec())?);
+    add!(r, "to_part", [P, Q] -> P, false, "The same for each exponent.", |_s, a| {
+        let q = a[1].as_queer();
+        a[0].as_pol().map_terms(q.n(), |e| q.to_partition(e))?
+    });
+    add!(r, "is_finite_dim", [V, Q] -> I, false, "Whether the irreducible representation is finite-dimensional: l_1 >= .. >= l_n and only 0 is repeated.", |_s, a| boolean(a[1].as_queer().is_finite_dimensional(a[0].as_vec())?));
+    add!(r, "is_typical", [V, Q] -> I, false, "Whether l_i + l_j is non-zero for all i < j.", |_s, a| boolean(a[1].as_queer().is_typical(a[0].as_vec())?));
+    add!(r, "is_type_q", [V, Q] -> I, false, "Whether the irreducible representation has an odd automorphism: an odd number of l_i are non-zero.", |_s, a| boolean(a[1].as_queer().is_type_q(a[0].as_vec())?));
+    add!(r, "dim", [V, Q] -> I, false, "Dimension of the irreducible representation. Not implemented for atypical weights with components of both signs.", |_s, a| a[1].as_queer().dim(a[0].as_vec())?);
+    add!(r, "dim", [P, Q] -> I, false, "Dimension of a sum of irreducible representations.", |_s, a| sum(a[0].as_pol(), |v| a[1].as_queer().dim(v))?);
+    add!(r, "sdim", [V, Q] -> I, false, "Superdimension of the irreducible representation: 0 unless it is trivial.", |_s, a| a[1].as_queer().sdim(a[0].as_vec())?);
+    add!(r, "branch", [V, Q] -> P, false, "Restriction of the irreducible representation to the even part: for a partition, a power of 2 times the Schur P-function in Schur functions.", |_s, a| a[1].as_queer().branch(a[0].as_vec())?);
+    add!(r, "adjoint", [Q] -> P, false, "Composition factors of the adjoint representation.", |_s, a| a[0].as_queer().adjoint());
+    add!(r, "tensor", [V, V, Q] -> P, false, "Composition factors of the tensor product, up to exchange of even and odd. For partitions the product is their direct sum.", |_s, a| a[2].as_queer().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
+    add!(r, "tensor", [P, P, Q] -> P, false, "The same for two representations given by their composition factors.", |_s, a| a[2].as_queer().tensor(a[0].as_pol(), a[1].as_pol())?);
 }

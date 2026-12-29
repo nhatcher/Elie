@@ -16,7 +16,8 @@ the 3875-dimensional representation of E8, in a fraction of a second. See
 It also covers the basic **Lie superalgebras** `sl(m|n)`, `osp(m|2n)`,
 `D(2,1;α)`, `F(4)` and `G(3)`: roots and odd reflections, characters and
 dimensions of irreducible representations (typical and atypical),
-composition factors of tensor products, and explicit matrices. See
+composition factors of tensor products, and explicit matrices. For the queer
+superalgebra `q(n)` it computes characters and tensor products. See
 [`LANGUAGE.md`](LANGUAGE.md#lie-superalgebras) and
 [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md).
 

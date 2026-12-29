@@ -31,7 +31,7 @@ pub mod plot;
 
 pub use plot::Plot;
 
-use elie::{Group, Integer, Matrix, Poly, SuperAlgebra};
+use elie::{Group, Integer, Matrix, Poly, QueerAlgebra, SuperAlgebra};
 use elie_builtins::{print, Registry, Session, Type, Value};
 pub use rhai;
 use rhai::{Array, Dynamic, Engine, EvalAltResult, NativeCallContext, Position, Scope, AST, INT};
@@ -93,6 +93,9 @@ pub fn to_value(d: &Dynamic) -> Result<Value, String> {
     if let Some(r) = d.read_lock::<Rep>() {
         return Ok(Value::Rep(r.0.clone()));
     }
+    if let Some(q) = d.read_lock::<QueerAlgebra>() {
+        return Ok(Value::Queer(q.clone()));
+    }
     if let Some(s) = d.read_lock::<SuperAlgebra>() {
         return Ok(Value::Sup(s.clone()));
     }
@@ -143,6 +146,7 @@ pub fn to_dynamic(v: Value) -> Dynamic {
         Value::Tex(t) => Dynamic::from(t),
         Value::Rep(r) => Dynamic::from(Rep(r)),
         Value::Sup(s) => Dynamic::from(s),
+        Value::Queer(q) => Dynamic::from(q),
         Value::SRep(r) => Dynamic::from(SuperRep(r)),
         Value::Void => Dynamic::UNIT,
     }
@@ -225,6 +229,9 @@ fn register_types(engine: &mut Engine) {
     engine.register_type_with_name::<SuperAlgebra>("Superalgebra");
     engine.register_fn("to_string", |x: &mut SuperAlgebra| x.to_string());
     engine.register_fn("to_debug", |x: &mut SuperAlgebra| x.to_string());
+    engine.register_type_with_name::<QueerAlgebra>("QueerSuperalgebra");
+    engine.register_fn("to_string", |x: &mut QueerAlgebra| x.to_string());
+    engine.register_fn("to_debug", |x: &mut QueerAlgebra| x.to_string());
     engine.register_type_with_name::<SuperRep>("SuperRep");
     engine.register_fn("to_string", |x: &mut SuperRep| print::format_srep(&x.0));
     engine.register_fn("to_debug", |x: &mut SuperRep| print::format_srep(&x.0));
@@ -338,7 +345,7 @@ fn register_operators(engine: &mut Engine, state: &Shared) {
         engine.register_raw_fn(op, [tid_pol(), tid_pol()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_grp(), tid_grp()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_rep(), tid_rep()], forward(state, op, true));
-        for t in [TypeId::of::<SuperAlgebra>(), TypeId::of::<SuperRep>()] {
+        for t in [TypeId::of::<SuperAlgebra>(), TypeId::of::<QueerAlgebra>(), TypeId::of::<SuperRep>()] {
             engine.register_raw_fn(op, [t, t], forward(state, op, true));
         }
     }
@@ -412,6 +419,7 @@ fn rhai_type(t: Type) -> &'static str {
         Type::Tex => "string",
         Type::Rep => "Rep",
         Type::Sup => "Superalgebra",
+        Type::Queer => "QueerSuperalgebra",
         Type::SRep => "SuperRep",
         Type::Void => "()",
     }
@@ -657,6 +665,26 @@ mod tests {
         assert!(ev(&mut l, "osp(3,3)").contains("must be even"));
         let r = ev(&mut l, "let s3 = superalgebra(\"sl(2|1)\", 3); kac_labels(from_kac_labels(\"[1,1/3]\", s3), s3)");
         assert_eq!(r, "[1,1/3]");
+    }
+
+    #[test]
+    fn queer_superalgebra() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "let s = q(3); `${s} ${even_part(s)} ${dim(s)} ${sdim(s)} ${Lie_rank(s)}`"), "q(3) A2T1 18 0 3");
+        assert_eq!(ev(&mut l, "s == q(3) && s != q(2)"), "true");
+        assert_eq!(ev(&mut l, "let v = from_part([2,1], s); v"), "[1,1,3]");
+        assert_eq!(ev(&mut l, "to_part(v, s)"), "[2,1,0]");
+        assert_eq!(ev(&mut l, "`${dim(v,s)} ${sdim(v,s)} ${is_typical(v,s)} ${is_type_q(v,s)} ${is_finite_dim(v,s)}`"), "16 0 1 0 1");
+        assert_eq!(ev(&mut l, "branch(v, s)"), "2X[1,1,3]");
+        assert_eq!(ev(&mut l, "to_part(tensor(from_part([1],s), from_part([2],s), s), s)"), "2X[2,1,0] +2X[3,0,0]");
+        assert_eq!(ev(&mut l, "from_part(to_part(adjoint(s), s), s) == adjoint(s)"), "true");
+        assert_eq!(ev(&mut l, "dim(adjoint(s), s)"), "18");
+        assert!(ev(&mut l, "dim(from_part([2,0,-2], s), s)").contains("not implemented"));
+        assert!(ev(&mut l, "dim(from_part([1,1], s), s)").contains("only 0 may be repeated"));
+        assert!(ev(&mut l, "q(0)").contains("1 <= n"));
+        // LiE's own versions are untouched, and q can still be a variable.
+        assert_eq!(ev(&mut l, "from_part([2,1,0])"), "[1,1]");
+        assert_eq!(ev(&mut l, "let q = 5; q + 1"), "6");
     }
 
     #[test]

@@ -239,9 +239,24 @@ fn value_json(v: &Value) -> Json {
         // Handled by `Session::value_json`, which registers it.
         Value::Rep(r) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_rep(r)))]),
         Value::Sup(s) => super_json(s),
+        Value::Queer(q) => queer_json(q),
         Value::SRep(m) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_srep(m)))]),
         Value::Void => Json::Null,
     }
+}
+
+/// The same for `q(n)`, which has no diagram.
+fn queer_json(q: &elie::QueerAlgebra) -> Json {
+    let (even, odd) = q.dimensions();
+    Json::obj([
+        ("kind", Json::str("sup")),
+        ("value", Json::str(q.to_string())),
+        ("rank", Json::Num(q.n() as i64)),
+        ("even_dim", Json::Num(even as i64)),
+        ("odd_dim", Json::Num(odd as i64)),
+        ("even_part", Json::str(q.even_part().to_string())),
+        ("diagram", Json::Null),
+    ])
 }
 
 /// JSON description of a superalgebra.
@@ -548,6 +563,8 @@ mod tests {
             let out = s.eval(&format!("diagram(superalgebra(\"{g}\"))"));
             assert!(out.contains("\"kind\":\"superdiagram\""), "{g}: {out}");
         }
+        let out = s.eval("q(3)");
+        assert!(out.contains("\"kind\":\"sup\"") && out.contains("\"diagram\":null"), "{out}");
         let out = s.eval("rep_matrices([1,1], sl(2,1))");
         assert!(out.contains("\"kind\":\"rep\"") && out.contains("\"sdim\":1") && out.contains("\"odd\":true"), "{out}");
         assert!(out.contains("\"passed\":true") && !out.contains("\"passed\":false"), "{out}");

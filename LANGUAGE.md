@@ -31,6 +31,7 @@ the session.
 | `grp` | `Group`, written as in LiE | `E8`, `A2B3T1`, `T1` |
 | `tex` | string | `"text"` |
 | (not in LiE) | `Superalgebra` | `sl(2,1)`, `superalgebra("F(4)")` |
+| (not in LiE) | `QueerSuperalgebra` | `q(3)` |
 
 - **Groups.** A name such as `E8` or `A1A1T2` that is not a variable is read
   as a group. If you define a variable with such a name, the variable wins.
@@ -191,6 +192,35 @@ let V = rep_matrices(v, s);              // integer matrices
 - **Speed.** Typical representations use a formula. Most atypical ones are
   constructed (up to dimension 20 000), which takes tens of seconds or
   minutes when weights have multiplicities near 100 or more.
+
+### The queer superalgebra `q(n)`
+
+`q(n)`, `n` up to 12, consists of the matrices `(A B; B A)` of `gl(n|n)`.
+Highest weights are given by their components `λ_1 ≥ .. ≥ λ_n`, in which only
+0 may be repeated: for example partitions with distinct parts.
+
+```rust
+let s = q(3);
+let v = from_part([2,1], s);             // [1,1,3], a weight of even_part(s) = A2T1
+dim(v, s)                                // 16
+to_part(branch(v, s), s)                 // 2X[2,1,0]: twice the Schur P-function of [2,1]
+let t = tensor(from_part([1], s), from_part([2], s), s);
+to_part(t, s)                            // 2X[2,1,0] +2X[3,0,0]
+```
+
+- `from_part` and `to_part` convert weights, and polynomials of weights.
+  Everything else uses weights of the even part, like the other
+  superalgebras.
+- Available: `dim`, `sdim`, `branch`, `tensor`, `adjoint`, `is_finite_dim`,
+  `is_typical`, `is_type_q`, `even_part`, `Lie_rank`.
+- **Tensor products** of representations with all `λ_i ≥ 0`, or all `λ_i ≤ 0`,
+  are direct sums. Otherwise the result gives composition factors.
+  Representations that differ by exchanging even and odd are not
+  distinguished.
+- **Not available:** `dim`, `branch` and `tensor` when an atypical weight with
+  components of both signs is involved, such as `[2,0,-2]` (the adjoint
+  `[1,0,-1]` is), and `rep_matrices`: these representations
+  cannot in general be written with rational matrices.
 
 ## Clebsch–Gordan coefficients
 
