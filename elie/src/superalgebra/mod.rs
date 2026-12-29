@@ -15,6 +15,7 @@
 
 mod diagram;
 mod systems;
+mod weights;
 
 pub use diagram::{Bond, Dynkin, NodeKind};
 pub use systems::SimpleSystem;

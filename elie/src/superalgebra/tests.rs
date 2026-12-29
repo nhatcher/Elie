@@ -159,3 +159,163 @@ fn names() {
     assert!(SuperAlgebra::with_charge_unit(Family::F4, 2).is_err());
     assert!(SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 0).is_err());
 }
+
+/// All vectors with entries in `0..=max`.
+fn weight_box(n: usize, max: Entry) -> Vec<Vec<Entry>> {
+    (0..n).fold(vec![vec![]], |acc, _| acc.iter().flat_map(|v| (0..=max).map(move |x| [v.clone(), vec![x]].concat())).collect())
+}
+
+fn labels(s: &SuperAlgebra, v: &[Entry]) -> Vec<Rational> {
+    s.kac_labels(v).unwrap()
+}
+
+#[test]
+fn kac_labels() {
+    // The defining modules have highest weight [1,0,..] or ε_1, δ_1.
+    for (name, v, l) in [
+        ("sl(2|1)", vec![1, 1], vec![1, 0]),
+        ("sl(3|2)", vec![1, 0, 0, 2], vec![1, 0, 0, 0]),
+        ("osp(3|2)", vec![0, 1], vec![1, 0]),
+        ("osp(5|4)", vec![0, 0, 1, 0], vec![1, 0, 0, 0]),
+        ("osp(2|4)", vec![0, 0, 1], vec![1, 0, 0]),
+        ("osp(1|4)", vec![1, 0], vec![1, 0]),
+        ("osp(1|2)", vec![1], vec![2]),
+    ] {
+        assert_eq!(labels(&alg(name), &v), rationals(&l), "{name}");
+    }
+    // Half-integral labels for spinors of so(3).
+    assert_eq!(labels(&alg("osp(3|2)"), &[1, 1]), [q(3, 2), q(1, 1)]);
+    for name in ALL {
+        let s = alg(name);
+        for v in weight_box(s.rank(), 1) {
+            assert_eq!(s.from_kac_labels(&labels(&s, &v)).unwrap(), v, "{name}");
+        }
+    }
+    // A fractional label on the odd node needs a charge unit.
+    let l = [q(1, 1), q(1, 3)];
+    let e = alg("sl(2|1)").from_kac_labels(&l).unwrap_err().to_string();
+    assert!(e.contains("multiple of 3"), "{e}");
+    let s = SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 3).unwrap();
+    let v = s.from_kac_labels(&l).unwrap();
+    assert_eq!(labels(&s, &v), l);
+}
+
+#[test]
+fn finite_dimensionality_conditions() {
+    // Dictionary, §33 and §36, with b the coordinate of the hidden root.
+    let check = |name: &str, max: Entry, cond: &dyn Fn(&[Entry]) -> bool| {
+        let s = alg(name);
+        for v in weight_box(s.rank(), max) {
+            assert_eq!(s.is_finite_dimensional(&v).unwrap(), cond(&v), "{name} {v:?}");
+        }
+    };
+    let zero = |v: &[Entry]| v.iter().all(|&x| x == 0);
+    check("F(4)", 4, &|v| match v[0] {
+        0 => zero(v),
+        1 => false,
+        2 => v[1] == 0 && v[3] == 0,
+        3 => v[3] == 2 * v[1] + 1,
+        _ => true,
+    });
+    check("G(3)", 4, &|v| match v[0] {
+        0 => zero(v),
+        1 => false,
+        2 => v[1] == 0,
+        _ => true,
+    });
+    for (n, d) in [(1, 1), (2, 3), (-3, 1), (-1, 2), (3, 2)] {
+        check(&format!("D(2,1;{n}/{d})"), 5, &|v| match v[0] {
+            0 => zero(v),
+            1 => (n * (v[2] + 1)).abs() == (d * (v[1] + 1)).abs(),
+            _ => true,
+        });
+    }
+    for (m, n) in [(3, 2), (3, 4), (5, 2), (5, 4), (7, 2), (4, 2), (4, 4), (6, 2), (8, 2)] {
+        let k = m / 2;
+        check(&format!("osp({m}|{n})"), 2, &|v| {
+            let b = v[v.len() - 1] as usize;
+            let so = &v[..k];
+            if m % 2 == 1 || b + 2 <= k { b >= k || zero(&so[b..]) } else { b >= k || so[k - 2] == so[k - 1] }
+        });
+    }
+    // Type I: every dominant weight, of any charge.
+    let s = alg("sl(3|2)");
+    assert!(s.is_finite_dimensional(&[1, 0, 2, -7]).unwrap() && !s.is_finite_dimensional(&[1, 0, -1, 0]).unwrap());
+    assert!(s.check_highest_weight(&[1, 0]).is_err());
+}
+
+#[test]
+fn atypicality_conditions() {
+    let count = |s: &SuperAlgebra, v: &[Entry]| s.atypical_roots(v).unwrap().len();
+    // The value a_1 must take for each root (Dictionary, §33).
+    let f4 = alg("F(4)");
+    for v in weight_box(4, 4) {
+        let l = labels(&f4, &v);
+        let (a4, a3, a2) = (v[1], v[2], v[3]);
+        let values = [0, a2 + 1, a2 + 2 * a3 + 3, a2 + 2 * a3 + 2 * a4 + 5, 2 * a2 + 2 * a3 + 4, 2 * a2 + 2 * a3 + 2 * a4 + 6, 2 * a2 + 4 * a3 + 2 * a4 + 8, 3 * a2 + 4 * a3 + 2 * a4 + 9];
+        assert_eq!(count(&f4, &v), values.iter().filter(|&&x| l[0] == q(x, 1)).count(), "{v:?}");
+        if f4.is_finite_dimensional(&v).unwrap() && count(&f4, &v) == 0 {
+            let p = (a2 + 1) * (a3 + 1) * (a4 + 1) * (a2 + a3 + 2) * (a3 + a4 + 2) * (a2 + 2 * a3 + 3) * (a2 + a3 + a4 + 3) * (a2 + 2 * a3 + 2 * a4 + 5) * (a2 + 2 * a3 + a4 + 4);
+            // 2a_1 - 3a_2 - 4a_3 - 2a_4 - 9 = 3b - 9. The printed constant
+            // 32/45 contradicts the general formula of §39 (and the modules
+            // themselves, see `f4_typical_module`): it is 6 times too large.
+            assert_eq!(Rational::from(f4.typical_dim(&v).unwrap()), q(16 * p * (3 * v[0] - 9), 135), "{v:?}");
+        }
+    }
+    let g3 = alg("G(3)");
+    for v in weight_box(3, 5) {
+        let l = labels(&g3, &v);
+        let (a2, a3) = (v[1], v[2]);
+        let values = [0, a2 + 1, a2 + 3 * a3 + 4, 3 * a2 + 3 * a3 + 6, 3 * a2 + 6 * a3 + 9, 4 * a2 + 6 * a3 + 10];
+        assert_eq!(count(&g3, &v), values.iter().filter(|&&x| l[0] == q(x, 1)).count(), "{v:?}");
+        if g3.is_finite_dimensional(&v).unwrap() && count(&g3, &v) == 0 {
+            let p = (a2 + 1) * (a3 + 1) * (a2 + a3 + 2) * (a2 + 3 * a3 + 4) * (a2 + 2 * a3 + 3) * (2 * a2 + 3 * a3 + 5);
+            assert_eq!(Rational::from(g3.typical_dim(&v).unwrap()), q(8 * p * (2 * v[0] - 5), 15), "{v:?}");
+        }
+    }
+    let alpha = q(2, 3);
+    let d = alg("D(2,1;2/3)");
+    for v in weight_box(3, 5) {
+        let l = labels(&d, &v);
+        let y = alpha.mul(&q(v[2] + 1, 1));
+        let x = q(v[1] + 1, 1);
+        let values = [Rational::ZERO, x.clone(), y.clone(), x.add(&y)];
+        assert_eq!(count(&d, &v), values.iter().filter(|x| l[0] == **x).count(), "{v:?}");
+        if v[0] > 1 && count(&d, &v) == 0 {
+            // 16/(1+α) (a_2+1)(a_3+1)((1+α)b - 1 - α)
+            assert_eq!(d.typical_dim(&v).unwrap(), Integer::from(16 * (v[1] + 1) * (v[2] + 1) * (v[0] - 1)), "{v:?}");
+        }
+    }
+}
+
+#[test]
+fn degrees_of_atypicality() {
+    // The trivial module has the largest possible degree, the defect.
+    for (name, defect) in [("sl(2|1)", 1), ("sl(3|2)", 2), ("sl(3|3)", 3), ("osp(1|4)", 0), ("osp(3|2)", 1), ("osp(5|4)", 2), ("osp(4|4)", 2), ("osp(2|6)", 1), ("F(4)", 1), ("G(3)", 1), ("D(2,1;2/3)", 1)] {
+        let s = alg(name);
+        assert_eq!(s.atypicality(&vec![0; s.rank()]).unwrap(), defect, "{name}");
+    }
+    for v in weight_box(2, 6) {
+        assert!(alg("osp(1|4)").is_typical(&v).unwrap());
+        assert!(alg("osp(2|2)").atypicality(&v).unwrap() <= 1);
+    }
+}
+
+#[test]
+fn typical_dimensions_of_small_algebras() {
+    // sl(1|2): π(b, j) has dimension 8j; osp(1|2): R_j has dimension 4j+1.
+    let s = alg("sl(2|1)");
+    for a in 0..5 {
+        for c in -6..6 {
+            let v = [a, c];
+            // sl(2) spin a/2 at the top: j = (a+1)/2.
+            match s.typical_dim(&v) {
+                Ok(d) => assert_eq!(d, Integer::from(4 * (a + 1))),
+                Err(_) => assert_eq!(s.atypicality(&v).unwrap(), 1),
+            }
+        }
+    }
+    for j2 in 0..9 {
+        assert_eq!(alg("osp(1|2)").typical_dim(&[j2]).unwrap(), Integer::from(2 * j2 + 1));
+    }
+}
