@@ -217,10 +217,12 @@ to_part(t, s)                            // 2X[2,1,0] +2X[3,0,0]
   are direct sums. Otherwise the result gives composition factors.
   Representations that differ by exchanging even and odd are not
   distinguished.
-- **Not available:** `dim`, `branch` and `tensor` when an atypical weight with
-  components of both signs is involved, such as `[2,0,-2]` (the adjoint
-  `[1,0,-1]` is), and `rep_matrices`: these representations
-  cannot in general be written with rational matrices.
+- **Speed.** Atypical weights with components of both signs, such as
+  `[2,0,-2]`, need an alternating sum over smaller weights. It grows with the
+  number of pairs `(a,-a)` and the size of `a`, and is refused beyond 20 000
+  weights.
+- **No matrices.** There is no `rep_matrices`: these representations cannot
+  in general be written with rational matrices.
 
 ## Clebsch–Gordan coefficients
 

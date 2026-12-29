@@ -679,7 +679,8 @@ mod tests {
         assert_eq!(ev(&mut l, "to_part(tensor(from_part([1],s), from_part([2],s), s), s)"), "2X[2,1,0] +2X[3,0,0]");
         assert_eq!(ev(&mut l, "from_part(to_part(adjoint(s), s), s) == adjoint(s)"), "true");
         assert_eq!(ev(&mut l, "dim(adjoint(s), s)"), "18");
-        assert!(ev(&mut l, "dim(from_part([2,0,-2], s), s)").contains("not implemented"));
+        assert_eq!(ev(&mut l, "dim(from_part([2,0,-2], s), s)"), "110");
+        assert_eq!(ev(&mut l, "let w = from_part([0,0,-2], s); dim(tensor(from_part([2], s), w, s), s)"), "324");
         assert!(ev(&mut l, "dim(from_part([1,1], s), s)").contains("only 0 may be repeated"));
         assert!(ev(&mut l, "q(0)").contains("1 <= n"));
         // LiE's own versions are untouched, and q can still be a variable.

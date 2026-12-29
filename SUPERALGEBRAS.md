@@ -112,9 +112,15 @@ of sections 1-3 applies. It is a separate type, `QueerAlgebra` (`queer.rs`).
   from and to `(λ_1, .., λ_n)`.
 - **Characters.** For `λ ≥ 0`: `2^⌈l/2⌉ P_λ`, with `P_λ` the Schur P-function
   and `l` the number of non-zero parts (Sergeev). Typical modules
-  (`λ_i + λ_j ≠ 0`) have the same formula (Penkov). Duals and the adjoint
-  module are also covered. Other atypical weights, with components of both
-  signs, are refused: they need the algorithm of Penkov-Serganova or Brundan.
+  (`λ_i + λ_j ≠ 0`) have the same formula (Penkov). For other weights it
+  gives an Euler characteristic `E(λ)`. J. Brundan,
+  [math/0207024](https://arxiv.org/abs/math/0207024), Main Theorem, gives the
+  composition factors of all `E(μ)`; inverting that triangular system gives
+  the character as an alternating sum of `E(ν)`, over `ν` that differ from
+  `λ` in the pairs `(a,-a)`.
+- **A misprint** in Example 3.39 of that paper: `E(2,-2)` has the factor
+  `L(1,-1)` besides `L(2,-2)`, as the Main Theorem says. The module
+  `L(2,-2)`, constructed explicitly, has dimension 10, not 16.
 - **Computation.** Schur functions, adding one variable at a time: vertical
   strips, then straightening. All intermediate terms are dominant.
 - **No matrices.** The highest weight space is an irreducible Clifford module,
@@ -125,6 +131,9 @@ of sections 1-3 applies. It is a separate type, `QueerAlgebra` (`queer.rs`).
   taken up to exchange of even and odd.
 
 **Tests.** `P_λ(1^n)` is compared with a count of shifted tableaux, and
-dimensions with those of modules generated inside `V^⊗a ⊗ V*^⊗b` by explicit
-matrices modulo a prime. Tensor powers of `V` are compared with
+dimensions with those of irreducible quotients of modules generated inside
+`V^⊗a ⊗ V*^⊗b` by explicit matrices modulo a prime: 32 weights, 14 of them
+atypical with both signs, up to `[2,1,-1,-2]` of dimension 700. The two
+largest take two minutes and are ignored by default:
+`cargo test --release -p elie explicit -- --ignored`. Tensor powers of `V` are compared with
 Schur's hook formula for shifted tableaux.

@@ -19,11 +19,14 @@ use crate::integer::Integer;
 use crate::poly::{Poly, PolyAccumulator};
 use crate::rep;
 use crate::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
 /// Largest `n`. The work grows like `2^n` times the number of terms.
 pub const MAX_QUEER_N: usize = 12;
+
+/// Largest number of weights in the sum for an atypical character.
+const MAX_EULER_TERMS: usize = 20_000;
 
 /// The superalgebra `q(n)`.
 #[derive(Clone, PartialEq, Eq)]
@@ -121,26 +124,64 @@ impl QueerAlgebra {
     /// The irreducible module as a module of `gl(n)`, even and odd vectors
     /// together.
     ///
-    /// Known for polynomial modules (all `λ_i ≥ 0`), whose character is
-    /// `2^⌈l/2⌉` times the Schur P-function of `λ` (Sergeev), their duals (all
-    /// `λ_i ≤ 0`), typical modules (Penkov), and the adjoint one.
+    /// For polynomial modules (all `λ_i ≥ 0`) the character is `2^⌈l/2⌉` times
+    /// the Schur P-function of `λ` (Sergeev), and typical modules have the
+    /// same formula (Penkov). In general that formula gives an *Euler
+    /// characteristic* `E(λ)`, and the character is an alternating sum of
+    /// those (Brundan).
     pub fn branch(&self, v: &[Entry]) -> Result<Poly> {
         let l = self.highest_weight(v)?;
-        let c = clifford_dim(&l);
-        let p = if l.iter().all(|&x| x >= 0) || is_typical(&l) {
-            schur_p(&l)?
-        } else if l.iter().all(|&x| x <= 0) {
-            schur_p(&dual(&l))?.into_iter().map(|(e, c)| (dual(&e), c)).collect()
-        } else if v == self.adjoint_weight() {
-            Schur::from([(l, Integer::ONE)])
-        } else {
-            return invalid(format!("The character of the representation {l:?} of {self} is not implemented: it is atypical, and its components have both signs."));
-        };
+        let one_sign = l.iter().all(|&x| x >= 0) || l.iter().all(|&x| x <= 0);
+        let sum = if one_sign || is_typical(&l) { vec![(l, Integer::ONE)] } else { self.euler_expansion(&l)? };
         let mut out = PolyAccumulator::new(self.n);
-        for (e, m) in &p {
-            out.add_term(&self.from_partition(e)?, &(m * &c));
+        for (l, a) in &sum {
+            let a = a * &clifford_dim(l);
+            for (e, m) in euler(l)? {
+                out.add_term(&self.from_partition(&e)?, &(&m * &a));
+            }
         }
         Ok(out.into_poly())
+    }
+
+    /// `[L(λ)] = Σ c_ν [E(ν)]`.
+    ///
+    /// Brundan: `[E(ν) : L(μ)] = 2^{(z(μ)-z(ν))/2}`, with `z` the number of
+    /// zeros, if `ν` is one of the weights [`raised`] from `μ`, and 0
+    /// otherwise. So `Σ_ν c_ν [E(ν) : L(μ)] = δ_{λμ}` determines `c_μ` from
+    /// larger weights. Only weights that differ from `λ` in the pairs
+    /// `(a, -a)`, none of them larger, can occur.
+    fn euler_expansion(&self, l: &[Entry]) -> Result<Vec<(Vec<Entry>, Integer)>> {
+        let (core, pairs) = pairs(l);
+        let mut lower: Vec<Vec<Entry>> = vec![Vec::new()];
+        for (i, &most) in pairs.iter().enumerate() {
+            let mut next = Vec::new();
+            for q in &lower {
+                // Decreasing, and only 0 repeated.
+                let most = if i == 0 { most } else { most.min((q[i - 1] - 1).max(0)) };
+                for a in (0..=most).filter(|a| *a == 0 || !core.iter().any(|c| c.abs() == *a)) {
+                    next.push([&q[..], &[a]].concat());
+                    if next.len() > MAX_EULER_TERMS {
+                        return invalid(format!("The character of the representation {l:?} of {self} needs a sum over more than {MAX_EULER_TERMS} weights."));
+                    }
+                }
+            }
+            lower = next;
+        }
+        lower.sort_by_key(|q| std::cmp::Reverse(q.iter().map(|&x| x as i128).sum::<i128>()));
+        let zeros = |q: &[Entry]| q.iter().filter(|&&x| x == 0).count();
+        let mut c: HashMap<Vec<Entry>, Integer> = HashMap::new();
+        for q in lower {
+            let mut x = if q == pairs { Integer::ONE } else { Integer::ZERO };
+            for up in raised(&core, &q)?.into_iter().skip(1) {
+                if let Some(y) = c.get(&up) {
+                    x -= y * &Integer::from(1i64 << (zeros(&q) - zeros(&up)));
+                }
+            }
+            if !x.is_zero() {
+                c.insert(q, x);
+            }
+        }
+        Ok(c.into_iter().map(|(q, x)| (with_pairs(&core, &q), x)).collect())
     }
 
     /// Dimension of the irreducible module.
@@ -150,18 +191,14 @@ impl QueerAlgebra {
 
     /// Superdimension: 0 except for the trivial module. If `μ_i ≠ 0`, the odd
     /// partner of `h_i` is invertible on the weight space of `μ`, so only
-    /// weight 0 could contribute. It does not occur in polynomial modules, and
-    /// the character formula for typical ones is a multiple of the
-    /// superdimension of the Clifford module, which is 0. In general this is a
-    /// theorem of Cheng.
+    /// weight 0 could contribute; that it does not is a theorem of Cheng.
     pub fn sdim(&self, v: &[Entry]) -> Result<Integer> {
         let l = self.highest_weight(v)?;
         Ok(if l.iter().all(|&x| x == 0) { Integer::ONE } else { Integer::ZERO })
     }
 
     /// Composition factors of a module given by its restriction to the even
-    /// part. Fails if it is not one, or if the character of a factor is not
-    /// known (see [`QueerAlgebra::branch`]).
+    /// part. Fails if it is not one.
     pub fn composition_factors(&self, p: &Poly) -> Result<Poly> {
         let not_a_module = || LieError::InvalidArgument(format!("This is not the restriction of a representation of {self}."));
         // In lexicographic order of the λ, the largest is a highest weight.
@@ -229,8 +266,59 @@ fn clifford_dim(l: &[Entry]) -> Integer {
     Integer::from(1i64 << l.iter().filter(|&&x| x != 0).count().div_ceil(2))
 }
 
-fn dual(l: &[Entry]) -> Vec<Entry> {
-    l.iter().rev().map(|x| -x).collect()
+/// The entries of `λ` outside its pairs `(a, -a)`, and the `a ≥ 0` of the
+/// pairs, in decreasing order. An odd number of zeros leaves a 0 outside.
+fn pairs(l: &[Entry]) -> (Vec<Entry>, Vec<Entry>) {
+    let mut core = l.to_vec();
+    let mut pairs = Vec::new();
+    for &a in l.iter().filter(|&&a| a >= 0) {
+        let Some(i) = core.iter().position(|&x| x == a) else { continue };
+        if let Some(j) = (i + 1..core.len()).find(|&j| core[j] == -a) {
+            core.remove(j);
+            core.remove(i);
+            pairs.push(a);
+        }
+    }
+    (core, pairs)
+}
+
+fn with_pairs(core: &[Entry], pairs: &[Entry]) -> Vec<Entry> {
+    let mut l: Vec<Entry> = core.iter().copied().chain(pairs.iter().flat_map(|&a| [a, -a])).collect();
+    l.sort_unstable_by(|a, b| b.cmp(a));
+    l
+}
+
+/// The weights `R_θ(λ)` of Brundan's theorem, by their pairs; the first is
+/// `λ` itself. From the largest pair on, `(a, -a)` may be raised to the first
+/// free number above it; for `a = 0` there are two such numbers, of which the
+/// second is taken if the number of zeros is odd.
+fn raised(core: &[Entry], pairs: &[Entry]) -> Result<Vec<Vec<Entry>>> {
+    let mut used: HashSet<Entry> = core.iter().map(|x| x.abs()).chain(pairs.iter().copied()).collect();
+    let odd_zeros = core.contains(&0);
+    let mut out = vec![Vec::new()];
+    for &a in pairs {
+        let mut free = |from: Entry| -> Result<Entry> {
+            let mut b = from;
+            loop {
+                b = b.checked_add(1).ok_or(LieError::Overflow)?;
+                if used.insert(b) {
+                    return Ok(b);
+                }
+            }
+        };
+        let mut b = free(a)?;
+        if a == 0 {
+            let second = free(b)?;
+            if odd_zeros {
+                b = second;
+            }
+        }
+        out = [a, b].iter().flat_map(|&x| out.iter().map(move |q: &Vec<Entry>| [&q[..], &[x]].concat())).collect();
+    }
+    for q in &mut out {
+        q.sort_unstable_by(|a, b| b.cmp(a));
+    }
+    Ok(out)
 }
 
 /// `Σ_w w(x^λ ∏ (x_i + x_j)/(x_i - x_j))` in Schur functions, the product
@@ -238,34 +326,42 @@ fn dual(l: &[Entry]) -> Vec<Entry> {
 /// modulo permutations of the zeros. For `λ ≥ 0` this is the Schur
 /// P-function.
 ///
-/// The variables are added one at a time, from the last. With `x_1` new and
-/// `g` symmetric in the others, `x_1^a ∏(1 + x_j/x_1) g` is the sum of
-/// `x_1^{a-k} e_k g`; the product with `e_k` adds vertical strips, and the
-/// symmetrisation of `x_1^b s_ν` is `s_{(b,ν)}`, straightened.
-fn schur_p(l: &[Entry]) -> Result<Schur> {
-    let mut zeros = 0;
-    if l.last() == Some(&0) {
-        zeros = l.iter().filter(|&&x| x == 0).count();
-    }
+/// The variables are added one at a time, those of negative `λ_i` (in the
+/// dual) before those of positive ones. With `x_1` new and `g` symmetric in
+/// the others, `x_1^a ∏(1 + x_j/x_1) g` is the sum of `x_1^{a-k} e_k g`; the
+/// product with `e_k` adds vertical strips, and the symmetrisation of
+/// `x_1^b s_ν` is `s_{(b,ν)}`, straightened.
+fn euler(l: &[Entry]) -> Result<Schur> {
+    let positive = l.iter().filter(|&&x| x > 0).count();
+    let zeros = l.iter().filter(|&&x| x == 0).count();
+    let dual = |p: Schur| -> Schur { p.into_iter().map(|(e, c)| (e.iter().rev().map(|x| -x).collect(), c)).collect() };
     let mut p = Schur::from([(vec![0; zeros], Integer::ONE)]);
-    for &a in l[..l.len() - zeros].iter().rev() {
-        let mut next = Schur::new();
-        for (mu, c) in &p {
-            for strip in 0u32..1 << mu.len() {
-                let nu: Vec<Entry> = mu.iter().enumerate().map(|(i, &x)| x + (strip >> i & 1) as Entry).collect();
-                if nu.windows(2).any(|w| w[0] < w[1]) {
-                    continue;
-                }
-                if let Some((e, negative)) = straighten(a.checked_sub(strip.count_ones() as Entry).ok_or(LieError::Overflow)?, nu) {
-                    let x = next.entry(e).or_insert(Integer::ZERO);
-                    *x = if negative { &*x - c } else { &*x + c };
-                }
-            }
-        }
-        next.retain(|_, c| !c.is_zero());
-        p = next;
+    for a in &l[positive + zeros..] {
+        p = add_variable(a.checked_neg().ok_or(LieError::Overflow)?, &p)?;
+    }
+    p = dual(p);
+    for &a in l[..positive].iter().rev() {
+        p = add_variable(a, &p)?;
     }
     Ok(p)
+}
+
+fn add_variable(a: Entry, p: &Schur) -> Result<Schur> {
+    let mut next = Schur::new();
+    for (mu, c) in p {
+        for strip in 0u32..1 << mu.len() {
+            let nu: Vec<Entry> = mu.iter().enumerate().map(|(i, &x)| x + (strip >> i & 1) as Entry).collect();
+            if nu.windows(2).any(|w| w[0] < w[1]) {
+                continue;
+            }
+            if let Some((e, negative)) = straighten(a.checked_sub(strip.count_ones() as Entry).ok_or(LieError::Overflow)?, nu) {
+                let x = next.entry(e).or_insert(Integer::ZERO);
+                *x = if negative { &*x - c } else { &*x + c };
+            }
+        }
+    }
+    next.retain(|_, c| !c.is_zero());
+    Ok(next)
 }
 
 /// `s_{(b,ν)} = ± s_e` with `e` dominant, or 0; `ν` is dominant.

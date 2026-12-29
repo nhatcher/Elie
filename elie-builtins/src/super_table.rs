@@ -240,7 +240,7 @@ fn queer(r: &mut Registry) {
     add!(r, "is_finite_dim", [V, Q] -> I, false, "Whether the irreducible representation is finite-dimensional: l_1 >= .. >= l_n and only 0 is repeated.", |_s, a| boolean(a[1].as_queer().is_finite_dimensional(a[0].as_vec())?));
     add!(r, "is_typical", [V, Q] -> I, false, "Whether l_i + l_j is non-zero for all i < j.", |_s, a| boolean(a[1].as_queer().is_typical(a[0].as_vec())?));
     add!(r, "is_type_q", [V, Q] -> I, false, "Whether the irreducible representation has an odd automorphism: an odd number of l_i are non-zero.", |_s, a| boolean(a[1].as_queer().is_type_q(a[0].as_vec())?));
-    add!(r, "dim", [V, Q] -> I, false, "Dimension of the irreducible representation. Not implemented for atypical weights with components of both signs.", |_s, a| a[1].as_queer().dim(a[0].as_vec())?);
+    add!(r, "dim", [V, Q] -> I, false, "Dimension of the irreducible representation.", |_s, a| a[1].as_queer().dim(a[0].as_vec())?);
     add!(r, "dim", [P, Q] -> I, false, "Dimension of a sum of irreducible representations.", |_s, a| sum(a[0].as_pol(), |v| a[1].as_queer().dim(v))?);
     add!(r, "sdim", [V, Q] -> I, false, "Superdimension of the irreducible representation: 0 unless it is trivial.", |_s, a| a[1].as_queer().sdim(a[0].as_vec())?);
     add!(r, "branch", [V, Q] -> P, false, "Restriction of the irreducible representation to the even part: for a partition, a power of 2 times the Schur P-function in Schur functions.", |_s, a| a[1].as_queer().branch(a[0].as_vec())?);
