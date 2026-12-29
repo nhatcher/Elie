@@ -8,7 +8,8 @@ mod examples;
 mod json;
 
 use elie::representation::Representation;
-use elie_builtins::{named_generator, print, Value};
+use elie::superalgebra::{NodeKind, SuperModule};
+use elie_builtins::{named_generator, named_super_generator, print, Value};
 use json::Json;
 use std::sync::Arc;
 use elie_rhai::plot::{Color, Item, Style};
@@ -24,8 +25,14 @@ pub struct Session {
     engine: LieEngine,
     /// Recently displayed representations, so that the page can ask for
     /// their matrices one at a time (`rep_generator`).
-    reps: Vec<(u32, Arc<Representation>)>,
+    reps: Vec<(u32, Shown)>,
     next_rep: u32,
+}
+
+/// A displayed representation.
+enum Shown {
+    Lie(Arc<Representation>),
+    Super(Arc<SuperModule>),
 }
 
 /// How many displayed representations the session keeps.
@@ -71,6 +78,51 @@ fn rep_json(id: u32, r: &Representation) -> Json {
         ("rank", Json::Num(g.rank() as i64)),
         ("highest_weight", Json::ints(r.highest_weight())),
         ("dim", Json::Num(r.dim() as i64)),
+        ("spaces", Json::Arr(spaces)),
+        ("provenance", Json::Arr(provenance)),
+        ("checks", Json::Arr(checks)),
+    ])
+}
+
+/// The same for a representation of a superalgebra: it has a drawn
+/// `diagram` instead of `components`, and weight spaces have a parity.
+fn super_rep_json(id: u32, m: &SuperModule) -> Json {
+    let s = m.algebra();
+    let rank = Json::Num(s.rank() as i64);
+    let spaces = m
+        .weight_spaces()
+        .iter()
+        .map(|sp| {
+            Json::obj([
+                ("w", Json::ints(&sp.weight)),
+                ("offset", Json::Num(sp.offset as i64)),
+                ("dim", Json::Num(sp.dim as i64)),
+                ("depth", Json::Num(sp.below.iter().sum())),
+                ("odd", Json::Bool(m.is_odd(sp.offset))),
+            ])
+        })
+        .collect();
+    let provenance = (0..m.dim())
+        .map(|v| match m.provenance(v) {
+            Some(p) => Json::Arr(vec![Json::Num(p.generator as i64 + 1), Json::Num(p.power as i64), Json::Num(p.from as i64)]),
+            None => Json::Null,
+        })
+        .collect();
+    let checks = m.checks().iter().map(|c| Json::obj([("name", Json::str(&c.name)), ("passed", Json::Bool(c.passed))])).collect();
+    Json::obj([
+        ("kind", Json::str("rep")),
+        ("id", Json::Num(id as i64)),
+        ("group", Json::str(s.to_string())),
+        ("components", Json::Arr(Vec::new())),
+        ("diagram", super_diagram_json(s)),
+        ("torus", Json::Num(0)),
+        ("ss_rank", rank),
+        ("rank", Json::Num(s.rank() as i64)),
+        ("highest_weight", Json::ints(m.highest_weight())),
+        ("dim", Json::Num(m.dim() as i64)),
+        ("sdim", Json::Num(m.sdim())),
+        ("odd_node", Json::Num(s.odd_node() as i64 + 1)),
+        ("odd_scale", Json::Num(m.odd_scale())),
         ("spaces", Json::Arr(spaces)),
         ("provenance", Json::Arr(provenance)),
         ("checks", Json::Arr(checks)),
@@ -179,12 +231,62 @@ fn value_json(v: &Value) -> Json {
                 ("components", components_json(&g)),
                 ("torus", Json::Num(g.toral_dim() as i64)),
             ]),
-            None => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
+            None => match super_diagram(t) {
+                Some(s) => Json::obj([("kind", Json::str("superdiagram")), ("value", Json::str(t)), ("group", Json::str(s.to_string())), ("diagram", super_diagram_json(&s))]),
+                None => Json::obj([("kind", Json::str("tex")), ("value", Json::str(t))]),
+            },
         },
         // Handled by `Session::value_json`, which registers it.
         Value::Rep(r) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_rep(r)))]),
+        Value::Sup(s) => super_json(s),
+        Value::SRep(m) => Json::obj([("kind", Json::str("tex")), ("value", Json::str(print::format_srep(m)))]),
         Value::Void => Json::Null,
     }
+}
+
+/// JSON description of a superalgebra.
+fn super_json(s: &elie::SuperAlgebra) -> Json {
+    let (even, odd) = s.dimensions();
+    Json::obj([
+        ("kind", Json::str("sup")),
+        ("value", Json::str(s.to_string())),
+        ("rank", Json::Num(s.rank() as i64)),
+        ("even_dim", Json::Num(even as i64)),
+        ("odd_dim", Json::Num(odd as i64)),
+        ("even_part", Json::str(s.even_part().to_string())),
+        ("diagram", super_diagram_json(s)),
+    ])
+}
+
+/// The distinguished Dynkin diagram: `nodes` of kind "even", "grey" or
+/// "black", and `bonds` with their number of lines `m` and, for multiple
+/// ones, the end `to` that the arrow points to (nodes are 1-based).
+fn super_diagram_json(s: &elie::SuperAlgebra) -> Json {
+    let d = s.distinguished().dynkin(s);
+    let nodes = d
+        .nodes
+        .iter()
+        .map(|k| {
+            Json::str(match k {
+                NodeKind::Even => "even",
+                NodeKind::Isotropic => "grey",
+                NodeKind::NonIsotropic => "black",
+            })
+        })
+        .collect();
+    let bonds = d
+        .bonds
+        .iter()
+        .map(|b| {
+            Json::obj([
+                ("a", Json::Num(b.from as i64 + 1)),
+                ("b", Json::Num(b.to as i64 + 1)),
+                ("m", Json::Num(b.lines as i64)),
+                ("to", b.short.map_or(Json::Null, |i| Json::Num(i as i64 + 1))),
+            ])
+        })
+        .collect();
+    Json::obj([("nodes", Json::Arr(nodes)), ("bonds", Json::Arr(bonds))])
 }
 
 /// The simple components of a group as `[{"type":"E","rank":8}, ..]`, for
@@ -230,6 +332,15 @@ fn diagram_group(text: &str) -> Option<elie::Group> {
     (g.diagram() == text).then_some(g)
 }
 
+/// The superalgebra whose `diagram` prints exactly `text`, if any.
+fn super_diagram(text: &str) -> Option<elie::SuperAlgebra> {
+    if !text.starts_with('\n') || text.len() > 4096 {
+        return None;
+    }
+    let s = text.trim_end().lines().last()?.parse::<elie::SuperAlgebra>().ok()?;
+    (s.diagram() == text).then_some(s)
+}
+
 #[wasm_bindgen]
 impl Session {
     /// A new session.
@@ -257,13 +368,13 @@ impl Session {
                 } else {
                     match to_value(d) {
                         Ok(Value::Rep(rep)) => {
-                            let id = self.next_rep;
-                            self.next_rep += 1;
-                            let json = rep_json(id, &rep);
-                            self.reps.push((id, rep));
-                            if self.reps.len() > KEPT_REPS {
-                                self.reps.remove(0);
-                            }
+                            let json = rep_json(self.next_rep, &rep);
+                            self.keep(Shown::Lie(rep));
+                            json
+                        }
+                        Ok(Value::SRep(m)) => {
+                            let json = super_rep_json(self.next_rep, &m);
+                            self.keep(Shown::Super(m));
                             json
                         }
                         Ok(v) => value_json(&v),
@@ -286,14 +397,18 @@ impl Session {
     /// listing the non-zero entries (0-based rows and columns).
     pub fn rep_generator(&self, id: u32, name: &str) -> Result<String, JsError> {
         let rep = &self.reps.iter().find(|(i, _)| *i == id).ok_or_else(|| JsError::new("This representation is no longer available; evaluate it again."))?.1;
-        let m = named_generator(rep, name).map_err(|e| JsError::new(&e.to_string()))?;
+        let (m, dim) = match rep {
+            Shown::Lie(r) => (named_generator(r, name), r.dim()),
+            Shown::Super(r) => (named_super_generator(r, name), r.dim()),
+        };
+        let m = m.map_err(|e| JsError::new(&e.to_string()))?;
         let (mut r, mut c, mut v) = (Vec::new(), Vec::new(), Vec::new());
         for (i, j, x) in m.triples() {
             r.push(Json::Num(i as i64));
             c.push(Json::Num(j as i64));
             v.push(Json::Num(x));
         }
-        Ok(Json::obj([("name", Json::str(name)), ("n", Json::Num(rep.dim() as i64)), ("r", Json::Arr(r)), ("c", Json::Arr(c)), ("v", Json::Arr(v))]).to_string())
+        Ok(Json::obj([("name", Json::str(name)), ("n", Json::Num(dim as i64)), ("r", Json::Arr(r)), ("c", Json::Arr(c)), ("v", Json::Arr(v))]).to_string())
     }
 
     /// The default group, if set.
@@ -369,6 +484,17 @@ pub fn version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
+impl Session {
+    /// Keep a displayed representation under the id `next_rep`.
+    fn keep(&mut self, r: Shown) {
+        self.reps.push((self.next_rep, r));
+        self.next_rep += 1;
+        if self.reps.len() > KEPT_REPS {
+            self.reps.remove(0);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,6 +536,22 @@ mod tests {
             s.eval("rep_matrices([1], A1)");
         }
         assert!(s.reps.iter().all(|(i, _)| *i != 1));
+    }
+
+    #[test]
+    fn superalgebras() {
+        let mut s = Session::new();
+        let out = s.eval("osp(3,2)");
+        assert!(out.contains("\"kind\":\"sup\"") && out.contains("\"nodes\":[\"grey\",\"even\"]"), "{out}");
+        assert!(out.contains("{\"a\":1,\"b\":2,\"m\":2,\"to\":2}"), "{out}");
+        for g in ["sl(3|2)", "osp(1|4)", "osp(4|4)", "F(4)", "G(3)", "D(2,1;1/2)", "osp(2|6)"] {
+            let out = s.eval(&format!("diagram(superalgebra(\"{g}\"))"));
+            assert!(out.contains("\"kind\":\"superdiagram\""), "{g}: {out}");
+        }
+        let out = s.eval("rep_matrices([1,1], sl(2,1))");
+        assert!(out.contains("\"kind\":\"rep\"") && out.contains("\"sdim\":1") && out.contains("\"odd\":true"), "{out}");
+        assert!(out.contains("\"passed\":true") && !out.contains("\"passed\":false"), "{out}");
+        assert!(s.rep_generator(1, "e2").unwrap().contains("\"n\":3"));
     }
 
     #[test]

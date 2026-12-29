@@ -162,6 +162,27 @@ o = await run('n_cols(clebsch_gordan(rep_matrices([1,0], A2), rep_matrices([0,1]
 check('Clebsch-Gordan embedding (SU(3))', o.includes('8'), o);
 await page.screenshot({ path: out + '/representation.png' });
 
+// Superalgebras: chip and diagram with a crossed node, and the card.
+o = await run('osp(3,2)');
+const sup = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [c.querySelectorAll('.group-chip .dk-node').length, c.querySelectorAll('.group-chip .dk-cross').length]; });
+check('superalgebra chip', sup[0] === 2 && sup[1] === 1 && o.includes('6|6') && o.includes('A1A1'), JSON.stringify(sup) + ' ' + o);
+o = await run('diagram(osp(4,4))');
+const supDiagram = await page.evaluate(() => { const c = [...document.querySelectorAll('.cell')].pop(); return [c.querySelectorAll('.dynkin .dk-node').length, c.querySelectorAll('.dk-bond').length, c.querySelectorAll('.dk-cross').length]; });
+check('superalgebra diagram drawn', supDiagram.join() === '4,3,1' && o.includes('osp(4|4)'), JSON.stringify(supDiagram) + ' ' + o);
+o = await run('rep_matrices([1,1], sl(2,1))');
+await repReady();
+info = await repInfo();
+check('superalgebra card', info.ok && info.chips === 6 && info.cells === 9 && o.includes('dimension 3 = 2|1'), JSON.stringify(info) + ' ' + o);
+await domClick(rep + ' .rep-dynkin circle[data-node="2"]');
+await repReady();
+info = await repInfo();
+check('superalgebra odd generator', info.gen === 'e2' && info.nonzero.length === 1, JSON.stringify(info));
+await page.select(rep + ' .rep-view select', 'basis');
+await repReady();
+const parity = await page.evaluate((sel) => document.querySelector(sel + ' .rep-basis').textContent, rep);
+check('superalgebra basis parities', parity.includes('parity') && parity.includes('odd') && parity.includes('even'), parity);
+await page.screenshot({ path: out + '/superalgebra.png' });
+
 // Plots: drawn as SVG, with labels, a legend and a hover tooltip.
 o = await run('let p = plot("test plot"); p.points([[0,0],[2,1]], #{ labels: ["a", "b"], name: "dots" }); p.segments([[0,0,2,1]], #{ color: 2 }); p.arrow(0,0,0,1); p');
 const plotInfo = await page.evaluate(() => {

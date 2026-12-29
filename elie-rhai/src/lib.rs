@@ -31,7 +31,7 @@ pub mod plot;
 
 pub use plot::Plot;
 
-use elie::{Group, Integer, Matrix, Poly};
+use elie::{Group, Integer, Matrix, Poly, SuperAlgebra};
 use elie_builtins::{print, Registry, Session, Type, Value};
 pub use rhai;
 use rhai::{Array, Dynamic, Engine, EvalAltResult, NativeCallContext, Position, Scope, AST, INT};
@@ -93,6 +93,12 @@ pub fn to_value(d: &Dynamic) -> Result<Value, String> {
     if let Some(r) = d.read_lock::<Rep>() {
         return Ok(Value::Rep(r.0.clone()));
     }
+    if let Some(s) = d.read_lock::<SuperAlgebra>() {
+        return Ok(Value::Sup(s.clone()));
+    }
+    if let Some(r) = d.read_lock::<SuperRep>() {
+        return Ok(Value::SRep(r.0.clone()));
+    }
     if let Some(arr) = d.read_lock::<Array>() {
         return array_to_value(&arr);
     }
@@ -136,6 +142,8 @@ pub fn to_dynamic(v: Value) -> Dynamic {
         Value::Grp(g) => Dynamic::from(g),
         Value::Tex(t) => Dynamic::from(t),
         Value::Rep(r) => Dynamic::from(Rep(r)),
+        Value::Sup(s) => Dynamic::from(s),
+        Value::SRep(r) => Dynamic::from(SuperRep(r)),
         Value::Void => Dynamic::UNIT,
     }
 }
@@ -209,7 +217,17 @@ fn tid_rep() -> TypeId {
 #[derive(Clone)]
 pub struct Rep(pub std::sync::Arc<elie::representation::Representation>);
 
+/// A representation of a superalgebra as a Rhai value.
+#[derive(Clone)]
+pub struct SuperRep(pub std::sync::Arc<elie::superalgebra::SuperModule>);
+
 fn register_types(engine: &mut Engine) {
+    engine.register_type_with_name::<SuperAlgebra>("Superalgebra");
+    engine.register_fn("to_string", |x: &mut SuperAlgebra| x.to_string());
+    engine.register_fn("to_debug", |x: &mut SuperAlgebra| x.to_string());
+    engine.register_type_with_name::<SuperRep>("SuperRep");
+    engine.register_fn("to_string", |x: &mut SuperRep| print::format_srep(&x.0));
+    engine.register_fn("to_debug", |x: &mut SuperRep| print::format_srep(&x.0));
     engine.register_type_with_name::<Integer>("Integer");
     engine.register_type_with_name::<Poly>("Poly");
     engine.register_type_with_name::<Group>("Group");
@@ -320,6 +338,9 @@ fn register_operators(engine: &mut Engine, state: &Shared) {
         engine.register_raw_fn(op, [tid_pol(), tid_pol()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_grp(), tid_grp()], forward(state, op, true));
         engine.register_raw_fn(op, [tid_rep(), tid_rep()], forward(state, op, true));
+        for t in [TypeId::of::<SuperAlgebra>(), TypeId::of::<SuperRep>()] {
+            engine.register_raw_fn(op, [t, t], forward(state, op, true));
+        }
     }
 }
 
@@ -390,6 +411,8 @@ fn rhai_type(t: Type) -> &'static str {
         Type::Grp => "Group",
         Type::Tex => "string",
         Type::Rep => "Rep",
+        Type::Sup => "Superalgebra",
+        Type::SRep => "SuperRep",
         Type::Void => "()",
     }
 }
@@ -596,6 +619,44 @@ mod tests {
         assert!(ev(&mut l, "rep_matrices([-1,0], A2)").contains("not dominant"));
         assert_eq!(ev(&mut l, "rep_matrices([1,1], A2) == V"), "true");
         assert_eq!(ev(&mut l, "setdefault(G2); dim(rep_matrices([1,0]))"), "7");
+    }
+
+    #[test]
+    fn superalgebras() {
+        let mut l = LieEngine::new();
+        assert_eq!(ev(&mut l, "let s = sl(2,1); s"), "sl(2|1)");
+        assert_eq!(ev(&mut l, "`${s} ${even_part(s)} ${dim(s)} ${sdim(s)}`"), "sl(2|1) A1T1 8 0");
+        assert_eq!(ev(&mut l, "s == superalgebra(\"A(1,0)\")"), "true");
+        assert_eq!(ev(&mut l, "osp(3,2) != s"), "true");
+        assert_eq!(ev(&mut l, "Cartan(superalgebra(\"D(2,1;2/3)\"))"), "[[0,-1,-1]\n,[3, 2, 0]\n,[2, 0, 2]\n]");
+        assert_eq!(ev(&mut l, "simple_systems(s)"), "O α1, X α2\nX α1+α2, X -α2");
+        assert_eq!(ev(&mut l, "kac_labels([1,1], osp(3,2))"), "[3/2,1]");
+        assert_eq!(ev(&mut l, "from_kac_labels(\"[3/2, 1]\", osp(3,2))"), "[1,1]");
+        assert_eq!(ev(&mut l, "let v = from_kac_labels([1,0], s); v"), "[1,1]");
+        assert_eq!(ev(&mut l, "`${dim(v,s)} ${sdim(v,s)} ${is_typical(v,s)} ${atypicality(v,s)} ${atypical_roots(v,s)}`"), "3 1 0 1 [[0,1]\n]");
+        assert_eq!(ev(&mut l, "branch(adjoint(superalgebra(\"F(4)\")).expon(0), superalgebra(\"F(4)\"), 1)"), "1X[1,0,0,1]");
+        assert_eq!(ev(&mut l, "let t = tensor([1], [2], osp(1,2)); t"), "1X[1] +1X[2] +1X[3]");
+        assert_eq!(ev(&mut l, "splits(t, osp(1,2))"), "1");
+        assert_eq!(ev(&mut l, "dim(tensor(adjoint(s), adjoint(s), s), s)"), "64");
+        assert_eq!(ev(&mut l, "let V = rep_matrices(v, s); V"), "Representation [1,1] of sl(2|1), dimension 2|1");
+        assert_eq!(ev(&mut l, "V.e(2) * V.f(2) + V.f(2) * V.e(2) == V.h(2)"), "true");
+        assert_eq!(ev(&mut l, "V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)"), "true");
+        assert_eq!(ev(&mut l, "parities(V)"), "[0,0,1]");
+        assert_eq!(ev(&mut l, "`${dim(V)} ${sdim(V)} ${highest_weight(V)}`"), "3 1 [1,1]");
+        assert_eq!(ev(&mut l, "weights(V)[2]"), "[0,2]");
+        assert_eq!(ev(&mut l, "let R = root_matrix(V, [1,1]); let B = e(V,1) * e(V,2) - e(V,2) * e(V,1); R == B || R == -B"), "true");
+        assert_eq!(ev(&mut l, "n_rows(entries(V, [1,1]))"), "1");
+        assert!(ev(&mut l, "basis(V)").starts_with("v0  even  [1,1]  highest weight vector\nv1  even"));
+        assert!(!ev(&mut l, "checks(V)").contains("FAIL") && ev(&mut l, "checks(V)").contains("Casimir"));
+        assert!(ev(&mut l, "show_matrices(V)").starts_with("e1 =\n[["));
+        assert!(ev(&mut l, "rep_matrices(v, s) == V").contains("true"));
+        assert!(ev(&mut l, "V.e(3)").contains("out of range"));
+        assert!(ev(&mut l, "dim([1,0,0,0], superalgebra(\"F(4)\"))").contains("not the highest weight"));
+        assert!(ev(&mut l, "superalgebra(\"sl(2,1)\")").contains("Unknown superalgebra"));
+        assert!(ev(&mut l, "from_kac_labels(\"[x]\", s)").contains("Cannot read"));
+        assert!(ev(&mut l, "osp(3,3)").contains("must be even"));
+        let r = ev(&mut l, "let s3 = superalgebra(\"sl(2|1)\", 3); kac_labels(from_kac_labels(\"[1,1/3]\", s3), s3)");
+        assert_eq!(r, "[1,1/3]");
     }
 
     #[test]

@@ -1,0 +1,207 @@
+//! Built-ins for Lie superalgebras (not in LiE).
+
+use crate::registry::{Builtin, Registry, Session};
+use crate::table::{add, boolean, entries, generator, int, MAX_DENSE_DIM};
+use crate::value::{Type, Value};
+use elie::superalgebra::{Family, SuperModule};
+use elie::{Entry, Integer, LieError, Matrix, Poly, Rational, Result, SparseMatrix, SuperAlgebra};
+
+use Type::{Grp as G, Int as I, Mat as M, Pol as P, SRep as R, Sup as S, Tex as T, Vec as V};
+
+/// Largest dimension for which `rep_matrices` builds a module of a
+/// superalgebra.
+pub const MAX_SUPER_REP_DIM: usize = 10_000;
+
+fn invalid<X>(msg: impl Into<String>) -> Result<X> {
+    Err(LieError::InvalidArgument(msg.into()))
+}
+
+fn labels_text(l: &[Rational]) -> String {
+    format!("[{}]", l.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","))
+}
+
+/// Labels written like `[3/2,1,0]`.
+fn parse_labels(s: &str) -> Result<Vec<Rational>> {
+    let bad = || LieError::InvalidArgument(format!("Cannot read the labels {s:?}; write for example \"[3/2,1,0]\"."));
+    let t = s.trim();
+    let t = t.strip_prefix('[').and_then(|t| t.strip_suffix(']')).unwrap_or(t);
+    t.split(',')
+        .map(|x| {
+            let (n, d) = x.split_once('/').unwrap_or((x, "1"));
+            let int = |y: &str| y.trim().parse::<Integer>().map_err(|_| bad());
+            Rational::new(int(n)?, int(d)?).map_err(|_| bad())
+        })
+        .collect()
+}
+
+fn matrix(cols: usize, rows: &[Vec<Entry>]) -> Result<Matrix> {
+    Matrix::from_rows_with_cols(cols, rows)
+}
+
+fn cartan(s: &SuperAlgebra) -> Result<Matrix> {
+    let c = s.cartan();
+    let odd = s.odd_node();
+    let mut m = Matrix::zero(s.rank(), s.rank());
+    let d = c.iter().fold(Integer::ONE, |d, row| (&d * row[odd].denom()).div_trunc(&d.gcd(row[odd].denom())).expect("non-zero"));
+    for (i, row) in c.iter().enumerate() {
+        for (j, x) in row.iter().enumerate() {
+            let x = if j == odd { x.mul(&Rational::from(d.clone())) } else { x.clone() };
+            m.set(i, j, x.to_integer().expect("an integral Cartan matrix").to_entry()?);
+        }
+    }
+    Ok(m)
+}
+
+/// One line per class of simple root systems: each root with its node.
+fn simple_systems(s: &SuperAlgebra) -> Result<String> {
+    let mut out = Vec::new();
+    for x in s.dynkin_classes()? {
+        let d = x.dynkin(s);
+        let names = x.describe();
+        out.push(names.split(", ").zip(&d.nodes).map(|(r, k)| format!("{} {r}", k.symbol())).collect::<Vec<_>>().join(", "));
+    }
+    Ok(out.join("\n"))
+}
+
+/// `Σ c·f(λ)` over the terms of a polynomial.
+fn sum(p: &Poly, f: impl Fn(&[Entry]) -> Result<Integer>) -> Result<Integer> {
+    p.terms().try_fold(Integer::ZERO, |t, (e, c)| Ok(t + f(e)? * c))
+}
+
+fn dense(m: &SuperModule, x: &SparseMatrix) -> Result<Matrix> {
+    if m.dim() > MAX_DENSE_DIM {
+        return invalid(format!("The representation has dimension {}; matrices larger than {MAX_DENSE_DIM}x{MAX_DENSE_DIM} are only available as entries(V, \"e1\").", m.dim()));
+    }
+    Ok(x.to_dense())
+}
+
+/// The generator of a module named like "e1", "f2", "h3" (1-based).
+pub fn named_super_generator(m: &SuperModule, name: &str) -> Result<SparseMatrix> {
+    let bad = || LieError::InvalidArgument(format!("Unknown generator {name:?}: use e1, f1, h1, ...."));
+    let (kind, num) = name.trim().split_at_checked(1).ok_or_else(bad)?;
+    let i = generator(num.parse().map_err(|_| bad())?, m.algebra().rank())?;
+    match kind {
+        "e" => Ok(m.e(i)?.clone()),
+        "f" => Ok(m.f(i)?.clone()),
+        "h" => m.h(i),
+        _ => Err(bad()),
+    }
+}
+
+fn basis_text(m: &SuperModule) -> String {
+    let line = |v: usize| {
+        let how = match m.provenance(v) {
+            _ if v == 0 => "highest weight vector".to_string(),
+            Some(p) if p.power == 1 => format!("f{} v{}", p.generator + 1, p.from),
+            Some(p) => format!("f{}^({}) v{}", p.generator + 1, p.power, p.from),
+            None => "lattice basis vector".to_string(),
+        };
+        format!("v{v}  {}  {}  {how}", if m.is_odd(v) { "odd " } else { "even" }, elie::matrix::vec_to_string(m.weight(v)))
+    };
+    (0..m.dim()).map(line).collect::<Vec<_>>().join("\n")
+}
+
+pub(crate) fn register(r: &mut Registry) {
+    r.set_category("Superalgebras");
+    add!(r, "superalgebra", [T] -> S, false, "Basic Lie superalgebra from its name: \"sl(2|1)\", \"osp(3|2)\", \"D(2,1;1/2)\", \"F(4)\", \"G(3)\".", |_s, a| a[0].as_tex().parse::<SuperAlgebra>()?);
+    add!(r, "superalgebra", [T, I] -> S, false, "The same, with charges (the last coordinate of weights, for sl(m|n) and osp(2|2n)) counted in units of 1/d.", |_s, a| {
+        let s: SuperAlgebra = a[0].as_tex().parse()?;
+        SuperAlgebra::with_charge_unit(s.family().clone(), a[1].as_entry()?)?
+    });
+    add!(r, "sl", [I, I] -> S, false, "The superalgebra sl(m|n).", |_s, a| SuperAlgebra::new(Family::Sl { m: a[0].as_usize()?, n: a[1].as_usize()? })?);
+    add!(r, "osp", [I, I] -> S, false, "The superalgebra osp(M|N); N is even.", |_s, a| SuperAlgebra::osp(a[0].as_usize()?, a[1].as_usize()?)?);
+    add!(r, "==", [S, S] -> I, false, "Equality.", |_s, a| boolean(a[0] == a[1]));
+    add!(r, "!=", [S, S] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+    add!(r, "even_part", [S] -> G, false, "The even part. Weights of the superalgebra are written as weights of this group.", |_s, a| a[0].as_sup().even_part().clone());
+    add!(r, "Lie_rank", [S] -> I, false, "Rank: the number of simple roots.", |_s, a| int(a[0].as_sup().rank() as Entry));
+    add!(r, "dim", [S] -> I, false, "Dimension of the superalgebra (even plus odd).", |_s, a| {
+        let (even, odd) = a[0].as_sup().dimensions();
+        int((even + odd) as Entry)
+    });
+    add!(r, "sdim", [S] -> I, false, "Superdimension of the superalgebra (even minus odd).", |_s, a| {
+        let (even, odd) = a[0].as_sup().dimensions();
+        int(even as Entry - odd as Entry)
+    });
+    add!(r, "Cartan", [S] -> M, false, "Cartan matrix of the distinguished simple roots; row i holds the labels of root i. For D(2,1;p/q) the column of the odd root is multiplied by q.", |_s, a| cartan(a[0].as_sup())?);
+    add!(r, "diagram", [S] -> T, false, "Distinguished Dynkin diagram: O even, X odd of length 0, @ odd of non-zero length.", |_s, a| a[0].as_sup().diagram());
+    add!(r, "simple_systems", [S] -> T, false, "Simple root systems with different Dynkin diagrams, one per line; the first is the distinguished one.", |_s, a| simple_systems(a[0].as_sup())?);
+    add!(r, "even_roots", [S] -> M, false, "Positive even roots, in simple roots.", |_s, a| matrix(a[0].as_sup().rank(), a[0].as_sup().positive_even_roots())?);
+    add!(r, "odd_roots", [S] -> M, false, "Positive odd roots, in simple roots.", |_s, a| matrix(a[0].as_sup().rank(), a[0].as_sup().positive_odd_roots())?);
+    add!(r, "root_weights", [S] -> M, false, "The simple roots as weights, one per row: v * root_weights(s) is the weight of a root v.", |_s, a| a[0].as_sup().simple_root_weights().clone());
+    add!(r, "adjoint", [S] -> P, false, "The adjoint representation (for sl(n|n), of the quotient by the centre).", |_s, a| Poly::x(&a[0].as_sup().adjoint()));
+    // Weights.
+    add!(r, "kac_labels", [V, S] -> T, false, "Kac–Dynkin labels of a weight, as text such as \"[3/2,1]\".", |_s, a| labels_text(&a[1].as_sup().kac_labels(a[0].as_vec())?));
+    add!(r, "from_kac_labels", [V, S] -> V, false, "The weight with the given (integral) Kac–Dynkin labels.", |_s, a| {
+        let l: Vec<Rational> = a[0].as_vec().iter().map(|&x| Rational::from(x)).collect();
+        a[1].as_sup().from_kac_labels(&l)?
+    });
+    add!(r, "from_kac_labels", [T, S] -> V, false, "The weight with the given Kac–Dynkin labels, written like \"[3/2,1]\".", |_s, a| a[1].as_sup().from_kac_labels(&parse_labels(a[0].as_tex())?)?);
+    add!(r, "is_finite_dim", [V, S] -> I, false, "Whether the irreducible representation with this highest weight is finite-dimensional.", |_s, a| boolean(a[1].as_sup().is_finite_dimensional(a[0].as_vec())?));
+    add!(r, "is_typical", [V, S] -> I, false, "Whether the irreducible representation is typical.", |_s, a| boolean(a[1].as_sup().is_typical(a[0].as_vec())?));
+    add!(r, "atypicality", [V, S] -> I, false, "Degree of atypicality (0 for typical).", |_s, a| int(a[1].as_sup().atypicality(a[0].as_vec())? as Entry));
+    add!(r, "atypical_roots", [V, S] -> M, false, "The positive odd roots b of length 0 with (weight + rho, b) = 0.", |_s, a| matrix(a[1].as_sup().rank(), &a[1].as_sup().atypical_roots(a[0].as_vec())?)?);
+    add!(r, "casimir", [V, S] -> T, false, "Eigenvalue of the quadratic Casimir element, as text.", |_s, a| a[1].as_sup().casimir(a[0].as_vec())?.to_string());
+    // Representations.
+    add!(r, "dim", [V, S] -> I, false, "Dimension of the irreducible representation, typical or not.", |_s, a| a[1].as_sup().dim(a[0].as_vec())?);
+    add!(r, "dim", [P, S] -> I, false, "Dimension of a sum of irreducible representations.", |_s, a| sum(a[0].as_pol(), |v| a[1].as_sup().dim(v))?);
+    add!(r, "sdim", [V, S] -> I, false, "Superdimension (even minus odd; the highest weight vector is even).", |_s, a| a[1].as_sup().sdim(a[0].as_vec())?);
+    add!(r, "branch", [V, S] -> P, false, "Restriction of the irreducible representation to the even part.", |_s, a| a[1].as_sup().branch(a[0].as_vec())?);
+    add!(r, "branch", [V, S, I] -> P, false, "The even (0) or odd (1) vectors only; the highest weight vector is even.", |_s, a| {
+        let odd = match a[2].as_entry()? {
+            0 => false,
+            1 => true,
+            _ => return invalid("The parity must be 0 (even) or 1 (odd)."),
+        };
+        a[1].as_sup().branch_parity(a[0].as_vec(), odd)?
+    });
+    add!(r, "tensor", [V, V, S] -> P, false, "Composition factors of the tensor product. It need not be their direct sum; see splits.", |_s, a| a[2].as_sup().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
+    add!(r, "tensor", [P, P, S] -> P, false, "Composition factors of the tensor product of two representations given by theirs.", |_s, a| a[2].as_sup().tensor(a[0].as_pol(), a[1].as_pol())?);
+    add!(r, "splits", [P, S] -> I, false, "1 if a representation with these composition factors is certainly their direct sum (at most one is atypical), 0 if that is not certain.", |_s, a| boolean(a[1].as_sup().splits(a[0].as_pol())?));
+    // Matrices.
+    add!(r, "rep_matrices", [V, S] -> R, false, "The irreducible representation with this highest weight, as integer matrices.", |_s, a| {
+        SuperModule::verified(a[1].as_sup(), a[0].as_vec(), MAX_SUPER_REP_DIM)?
+    });
+    add!(r, "e", [R, I] -> M, false, "Matrix of the generator e_i of a superalgebra (i = 1..rank, as the Dynkin nodes).", |_s, a| {
+        let m = a[0].as_srep();
+        dense(m, m.e(generator(a[1].as_entry()?, m.algebra().rank())?)?)?
+    });
+    add!(r, "f", [R, I] -> M, false, "Matrix of the generator f_i of a superalgebra.", |_s, a| {
+        let m = a[0].as_srep();
+        dense(m, m.f(generator(a[1].as_entry()?, m.algebra().rank())?)?)?
+    });
+    add!(r, "h", [R, I] -> M, false, "Matrix of h_i of a superalgebra: e_i f_i - f_i e_i, or e_i f_i + f_i e_i for the odd node.", |_s, a| {
+        let m = a[0].as_srep();
+        dense(m, &m.h(generator(a[1].as_entry()?, m.algebra().rank())?)?)?
+    });
+    add!(r, "root_matrix", [R, V] -> M, false, "Matrix of a root vector, an iterated bracket of generators (root in simple roots, positive or negative).", |_s, a| {
+        let m = a[0].as_srep();
+        dense(m, &m.root_vector(a[1].as_vec())?)?
+    });
+    add!(r, "entries", [R, T] -> M, false, "Non-zero entries [row, column, value] of a generator named \"e1\", \"f2\", \"h1\", ...", |_s, a| entries(&named_super_generator(a[0].as_srep(), a[1].as_tex())?)?);
+    add!(r, "entries", [R, V] -> M, false, "Non-zero entries [row, column, value] of a root vector.", |_s, a| entries(&a[0].as_srep().root_vector(a[1].as_vec())?)?);
+    add!(r, "weights", [R] -> M, false, "The weight of each basis vector, one per row.", |_s, a| {
+        let m = a[0].as_srep();
+        matrix(m.algebra().rank(), &(0..m.dim()).map(|v| m.weight(v).to_vec()).collect::<Vec<_>>())?
+    });
+    add!(r, "parities", [R] -> V, false, "The parity of each basis vector: 0 even, 1 odd.", |_s, a| (0..a[0].as_srep().dim()).map(|v| a[0].as_srep().is_odd(v) as Entry).collect::<Vec<_>>());
+    add!(r, "basis", [R] -> T, false, "How each basis vector is obtained from the highest weight vector.", |_s, a| basis_text(a[0].as_srep()));
+    add!(r, "checks", [R] -> T, false, "The relations verified after the construction.", |_s, a| {
+        a[0].as_srep().checks().iter().map(|c| format!("{} {}", if c.passed { "ok  " } else { "FAIL" }, c.name)).collect::<Vec<_>>().join("\n")
+    });
+    add!(r, "dim", [R] -> I, false, "Dimension of the representation.", |_s, a| int(a[0].as_srep().dim() as Entry));
+    add!(r, "sdim", [R] -> I, false, "Superdimension of the representation.", |_s, a| int(a[0].as_srep().sdim()));
+    add!(r, "highest_weight", [R] -> V, false, "The highest weight.", |_s, a| a[0].as_srep().highest_weight().to_vec());
+    add!(r, "show_matrices", [R] -> T, false, "All generators e_i, f_i, h_i, printed as LiE matrices.", |_s, a| {
+        let m = a[0].as_srep();
+        let mut out = Vec::new();
+        for kind in ["e", "f", "h"] {
+            for i in 1..=m.algebra().rank() {
+                let x = named_super_generator(m, &format!("{kind}{i}"))?;
+                out.push(format!("{kind}{i} =\n{}", crate::print::format_mat(&dense(m, &x)?)));
+            }
+        }
+        out.join("\n")
+    });
+    add!(r, "==", [R, R] -> I, false, "Equality (same superalgebra and highest weight).", |_s, a| boolean(a[0] == a[1]));
+    add!(r, "!=", [R, R] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
+}

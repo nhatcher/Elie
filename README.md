@@ -13,6 +13,13 @@ the 3875-dimensional representation of E8, in a fraction of a second. See
 [`LANGUAGE.md`](LANGUAGE.md#matrices-of-representations) and
 [`PORTING.md`](PORTING.md) §9.
 
+It also covers the basic **Lie superalgebras** `sl(m|n)`, `osp(m|2n)`,
+`D(2,1;α)`, `F(4)` and `G(3)`: roots and odd reflections, characters and
+dimensions of irreducible representations (typical and atypical),
+composition factors of tensor products, and explicit matrices. See
+[`LANGUAGE.md`](LANGUAGE.md#lie-superalgebras) and
+[`SUPERALGEBRAS.md`](SUPERALGEBRAS.md).
+
 Scripts can also draw. The example *E8 in its Coxeter plane* computes the
 famous picture of E8 from scratch: its 240 roots, projected onto the plane
 where the Coxeter element is a rotation by 2π/30, with the 6720 edges of
@@ -43,6 +50,9 @@ What keeps it honest is testing against the original program:
   because LiE has a bug, and each case is documented in `PORTING.md` §7;
 - unit tests check mathematical invariants (dimensions of tensor
   products, Weyl group orders, character orthogonality, ...);
+- superalgebras, which LiE does not have, are checked against published
+  formulas and tables, and every constructed representation against its
+  defining relations (see [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md) §5);
 - a browser test drives the web page in headless Chrome.
 
 Even so, treat the results as you would those of any unaudited software:
@@ -66,6 +76,7 @@ The original C sources are kept in the git history at the tag
 - [`LANGUAGE.md`](LANGUAGE.md): how to use LiE from Rhai (for LiE users)
 - [`PORTING.md`](PORTING.md): design, mapping of LiE built-ins,
   differences from the C LiE
+- [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md): design of the superalgebra part
 
 ## Run LiE Notebooks locally
 

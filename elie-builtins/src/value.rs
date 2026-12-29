@@ -1,13 +1,14 @@
 //! The values manipulated by LiE built-ins, and their types.
 
 use elie::representation::Representation;
-use elie::{Entry, Group, Integer, LieError, Matrix, Poly, Result};
+use elie::superalgebra::SuperModule;
+use elie::{Entry, Group, Integer, LieError, Matrix, Poly, Result, SuperAlgebra};
 use std::fmt;
 use std::sync::Arc;
 
 /// The type of a [`Value`], named as in LiE (`int`, `vec`, `mat`, `pol`,
-/// `grp`, `tex`, `void`), plus `rep` for explicit representations (not in
-/// LiE).
+/// `grp`, `tex`, `void`), plus `rep` for explicit representations, `sup`
+/// for superalgebras and `srep` for their representations (not in LiE).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
     /// An arbitrary precision integer.
@@ -24,6 +25,10 @@ pub enum Type {
     Tex,
     /// An irreducible representation given by matrices (not in LiE).
     Rep,
+    /// A Lie superalgebra (not in LiE).
+    Sup,
+    /// An irreducible representation of a superalgebra, given by matrices.
+    SRep,
     /// No value.
     Void,
 }
@@ -39,6 +44,8 @@ impl Type {
             Type::Grp => "grp",
             Type::Tex => "tex",
             Type::Rep => "rep",
+            Type::Sup => "sup",
+            Type::SRep => "srep",
             Type::Void => "void",
         }
     }
@@ -60,6 +67,8 @@ pub enum Value {
     Grp(Group),
     Tex(String),
     Rep(Arc<Representation>),
+    Sup(SuperAlgebra),
+    SRep(Arc<SuperModule>),
     Void,
 }
 
@@ -74,6 +83,8 @@ impl Value {
             Value::Grp(_) => Type::Grp,
             Value::Tex(_) => Type::Tex,
             Value::Rep(_) => Type::Rep,
+            Value::Sup(_) => Type::Sup,
+            Value::SRep(_) => Type::SRep,
             Value::Void => Type::Void,
         }
     }
@@ -157,6 +168,22 @@ impl Value {
             v => panic!("expected rep, got {}", v.ty()),
         }
     }
+
+    /// The superalgebra.
+    pub fn as_sup(&self) -> &SuperAlgebra {
+        match self {
+            Value::Sup(s) => s,
+            v => panic!("expected sup, got {}", v.ty()),
+        }
+    }
+
+    /// The representation of a superalgebra.
+    pub fn as_srep(&self) -> &SuperModule {
+        match self {
+            Value::SRep(m) => m,
+            v => panic!("expected srep, got {}", v.ty()),
+        }
+    }
 }
 
 impl From<Integer> for Value {
@@ -192,6 +219,18 @@ impl From<Group> for Value {
 impl From<Representation> for Value {
     fn from(r: Representation) -> Self {
         Value::Rep(Arc::new(r))
+    }
+}
+
+impl From<SuperAlgebra> for Value {
+    fn from(s: SuperAlgebra) -> Self {
+        Value::Sup(s)
+    }
+}
+
+impl From<SuperModule> for Value {
+    fn from(m: SuperModule) -> Self {
+        Value::SRep(Arc::new(m))
     }
 }
 

@@ -23,9 +23,11 @@
 pub mod literal;
 pub mod print;
 mod registry;
+mod super_table;
 mod table;
 mod value;
 
 pub use registry::{Builtin, BuiltinFn, Registry, Session};
+pub use super_table::{named_super_generator, MAX_SUPER_REP_DIM};
 pub use table::{named_generator, MAX_DENSE_DIM, MAX_REP_DIM};
 pub use value::{Type, Value};

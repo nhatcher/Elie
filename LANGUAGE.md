@@ -30,6 +30,7 @@ the session.
 | `pol` | `Poly` | `3*X([1,0]) + X([0,1])` |
 | `grp` | `Group`, written as in LiE | `E8`, `A2B3T1`, `T1` |
 | `tex` | string | `"text"` |
+| (not in LiE) | `Superalgebra` | `sl(2,1)`, `superalgebra("F(4)")` |
 
 - **Groups.** A name such as `E8` or `A1A1T2` that is not a variable is read
   as a group. If you define a variable with such a name, the variable wins.
@@ -135,6 +136,61 @@ In the web page a representation is shown as a card. You can pick a
 generator with its chip or by clicking a node of the Dynkin diagram, and
 switch between the Matrix, Action, Pattern and Basis views. All the matrices
 can be exported as JSON, Python/NumPy, Mathematica or LiE text.
+
+## Lie superalgebras
+
+Elie also computes with the basic Lie superalgebras (this is not in LiE):
+`sl(m|n)`, `osp(M|2n)`, `D(2,1;α)` with `α` rational, `F(4)` and `G(3)`.
+
+```rust
+let s = osp(3, 2);                       // or superalgebra("osp(3|2)"), superalgebra("B(1,1)")
+even_part(s)                             // A1A1: so(3) + sp(2)
+let v = from_kac_labels("[3/2,1]", s);   // [1,1], a weight of the even part
+dim(v, s)                                // of the irreducible representation
+is_typical(v, s)                         // 1 or 0
+branch(v, s)                             // as a representation of the even part
+tensor(v, v, s)                          // composition factors
+let V = rep_matrices(v, s);              // integer matrices
+```
+
+- **Weights** are weights of `even_part(s)`, in the usual coordinates; they
+  are always integers. Kac–Dynkin labels may be fractions, so `kac_labels(v, s)`
+  returns text and `from_kac_labels` accepts text or integers.
+- **Order of the even part.** `sl(m|n)`: `A(m-1)`, `A(n-1)`, then the charge.
+  `osp(M|2n)`: `so(M)`, then `sp(2n)`, and for `M = 2` the charge last.
+  `D(2,1;α)`: three `A1`. `F(4)`: `A1B3`. `G(3)`: `A1G2`.
+- **Charge.** For `sl(m|n)` it is the eigenvalue of
+  `diag(n,..,n | m,..,m)/gcd(m,n)`, for `osp(2|2n)` that of `so(2)`.
+  `superalgebra("sl(2|1)", 3)` counts charges in thirds, which allows labels
+  such as `[1,1/3]`.
+- **Roots** are combinations of the distinguished simple roots, numbered as
+  in `diagram(s)`.
+
+| Function | Result |
+|---|---|
+| `sl(m,n)`, `osp(M,N)`, `superalgebra(name)` | the superalgebra |
+| `dim(s)`, `sdim(s)`, `Lie_rank(s)`, `even_part(s)`, `Cartan(s)`, `diagram(s)` | its structure; row `i` of `Cartan(s)` holds the labels of root `i` |
+| `even_roots(s)`, `odd_roots(s)`, `root_weights(s)` | positive roots; the simple roots as weights |
+| `simple_systems(s)` | the simple root systems with different Dynkin diagrams |
+| `is_finite_dim(v,s)`, `is_typical(v,s)`, `atypicality(v,s)`, `atypical_roots(v,s)` | about the highest weight `v` |
+| `dim(v,s)`, `sdim(v,s)`, `casimir(v,s)` | dimension, superdimension, Casimir eigenvalue |
+| `branch(v,s)`, `branch(v,s,p)` | restriction to the even part; only vectors of parity `p` |
+| `adjoint(s)`, `tensor(v,w,s)`, `tensor(p,q,s)`, `splits(p,s)` | see below |
+| `rep_matrices(v,s)` | matrices, dimension up to 10 000. All functions of the previous section apply, and `parities(V)`, `sdim(V)` |
+
+- **Tensor products are not always direct sums.** `tensor` returns the
+  *composition factors*. `splits(p, s)` is 1 when at most one of them is
+  atypical, and the product is then certainly their direct sum; 0 means that
+  this is not known. For `osp(1|2n)` it is always 1.
+- **Parity.** The highest weight vector is taken to be even.
+- **The odd node.** `e_i f_i + f_i e_i = h_i` for it. When a label is a
+  fraction, its `e` and `h` are multiplied by the common denominator so that
+  all matrices are integral.
+- **`sl(n|n)`** includes its centre; `adjoint` gives the adjoint
+  representation of the simple quotient.
+- **Speed.** Typical representations use a formula. Most atypical ones are
+  constructed (up to dimension 20 000), which takes tens of seconds or
+  minutes when weights have multiplicities near 100 or more.
 
 ## Clebsch–Gordan coefficients
 

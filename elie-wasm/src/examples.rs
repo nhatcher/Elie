@@ -570,6 +570,92 @@ p.points(pts, #{ color: 1, hovers: hovers });
 p",
     },
     Example {
+        title: "Lie superalgebras",
+        category: "Superalgebras",
+        description: "Roots, Dynkin diagrams and odd reflections of osp(5|4).",
+        code: "// osp(5|4) = B(2,2): the even part is so(5) + sp(4)
+let s = osp(5, 4);
+print(`${s}: dimension ${dim(s)}, even part ${even_part(s)}`);
+print(`${n_rows(even_roots(s))} even and ${n_rows(odd_roots(s))} odd positive roots`);
+// The Weyl group does not connect all simple root systems. Their diagrams:
+// O even root, X odd root of length 0, @ odd root of non-zero length
+print(simple_systems(s));
+diagram(s)",
+    },
+    Example {
+        title: "Typical and atypical",
+        category: "Superalgebras",
+        description: "Dimensions of small representations of sl(2|1).",
+        code: "// Kac-Dynkin labels [a,b]. Typical ones have dimension 4(a+1) and
+// superdimension 0; the others are smaller.
+let s = sl(2, 1);
+for a in 0..4 {
+    for b in -3..3 {
+        let v = from_kac_labels([a,b], s);
+        let kind = if is_typical(v, s) == 1 { \"typical\" } else { \"ATYPICAL\" };
+        print(`[${a},${b}]  dim ${dim(v,s)}  sdim ${sdim(v,s)}  ${kind}`);
+    }
+}",
+    },
+    Example {
+        title: "Not a direct sum",
+        category: "Superalgebras",
+        description: "Composition factors of V ⊗ V* for sl(2|2).",
+        code: "let s = sl(2, 2);
+let v = from_kac_labels([1,0,0], s);     // the defining representation, 2|2
+let w = from_kac_labels([0,0,1], s);     // its dual
+let t = tensor(v, w, s);
+print(`dimensions: ${dim(v,s)} x ${dim(w,s)} = ${dim(t,s)}`);
+print(`certainly a direct sum? ${splits(t, s) == 1}`);
+// The adjoint of psl(2|2), of dimension 14, and the trivial one twice:
+// gl(2|2) contains the identity inside sl(2|2), and has the supertrace on top.
+t",
+    },
+    Example {
+        title: "Matrices of a superalgebra",
+        category: "Superalgebras",
+        description: "The 17-dimensional adjoint representation of D(2,1;1/2).",
+        code: "let s = superalgebra(\"D(2,1;1/2)\");
+let V = rep_matrices(expon(adjoint(s), 0), s);
+// The odd generator squares to zero, and {e1, f1} = h1
+print(e(V,1) * e(V,1) == zero(17, 17));
+print(e(V,1) * f(V,1) + f(V,1) * e(V,1) == h(V,1));
+print(checks(V));
+V",
+    },
+    Example {
+        title: "A supermultiplet",
+        category: "Superalgebras",
+        description: "Weights of a typical representation of sl(2|1), by parity.",
+        code: "// Horizontal: isospin; vertical: charge. Rings mark multiplicities.
+let s = sl(2, 1);
+let v = from_kac_labels([3,1], s);
+let p = plot(`sl(2|1), labels ${kac_labels(v,s)}: dimension ${dim(v,s)}, superdimension ${sdim(v,s)}`);
+let seen = #{};
+let names = [\"even\", \"odd\"];
+for parity in 0..2 {
+    let part = branch(v, s, parity);
+    let pts = [];
+    let hovers = [];
+    for i in 0..length(part) {
+        let top = expon(part, i);
+        for k in 0..=top[0] {
+            let m = top[0] - 2 * k;
+            let x = m / 2.0;
+            let y = (top[1] - v[1]) * 1.0;
+            let key = `${m},${top[1]}`;
+            let n = if key in seen { seen[key] } else { 0 };
+            seen[key] = n + 1;
+            if n > 0 { p.circle(x, y, 0.12 * n, #{ color: parity + 1 }); }
+            pts.push([x, y]);
+            hovers.push(`weight [${m},${top[1]}]`);
+        }
+    }
+    p.points(pts, #{ color: parity + 1, name: names[parity], hovers: hovers });
+}
+p",
+    },
+    Example {
         title: "Your own functions",
         category: "Programming",
         description: "Rhai functions using LiE built-ins.",

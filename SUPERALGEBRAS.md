@@ -1,6 +1,6 @@
 # Lie superalgebras in Elie
 
-Plan and design notes for the basic Lie superalgebras: `sl(m|n)`,
+Design notes for the basic Lie superalgebras: `sl(m|n)`,
 `osp(M|2n)`, `D(2,1;α)`, `F(4)` and `G(3)`. Reference: L. Frappat,
 A. Sciarrino, P. Sorba, *Dictionary on Lie Superalgebras*,
 [hep-th/9607161](https://arxiv.org/abs/hep-th/9607161) ("the Dictionary").
@@ -52,18 +52,51 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 5. **Tensor products**: multiply the `G0`-characters and strip irreducible
    characters from the top.
 
-## 4. Phases
+   When the chosen vectors do not generate the integral lattice, a Hermite
+   form is taken *relative to them* and the basis is LLL-reduced. Without
+   this the entries grow with depth and overflow (`G(3)` `[4,1,0]`).
 
-| Phase | Content |
+## 4. Code
+
+| File in `elie/src/superalgebra/` | Content |
 |---|---|
-| 1 | Structure: roots, form, Cartan matrix, diagrams, odd reflections |
-| 2 | Weights: Kac–Dynkin labels, finite dimension, atypicality, typical dimension |
-| 3 | Irreducible modules: construction as matrices, characters, superdimension, restriction to `G0` |
-| 4 | Tensor products: composition factors |
-| 5 | Verification of the matrices: relations, super Serre relations, Casimir |
-| 6 | Built-ins, Rhai, LiE Notebooks, examples, documentation |
+| `mod.rs` | families, root systems, form, coordinates, names |
+| `systems.rs`, `diagram.rs` | simple root systems, odd reflections, Dynkin diagrams |
+| `weights.rs` | labels, finite dimension, atypicality, typical dimension |
+| `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
+| `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
 
-## 5. Not covered
+The built-ins are in `elie-builtins/src/super_table.rs`. Timings of the
+construction: `cargo run --release --example super_bench`. It depends on the
+largest weight multiplicity more than on the dimension: `sl(3|3)`, dimension
+7188, multiplicity 56: 1 to 2 s; `F(4)`, dimension 5883, multiplicity 87: 14
+to 25 s. `sl(4|3)` `[1,0,0,1,1,7]` had not finished after 100 s, although it
+is within the limit of 20 000 on the dimension.
+
+## 5. Tests
+
+- **Against the Dictionary:** Cartan matrices, highest roots, the number of
+  Dynkin diagrams up to rank 4, conditions for finite dimension and
+  atypicality, dimension formulas, and the tensor products of `osp(1|2)` and
+  (typical, without atypical factors) `sl(1|2)`.
+- **Two independent methods:** the character formulas are compared with
+  constructed modules wherever both apply.
+- **Consistency:** dimensions and superdimensions of tensor products; the
+  restriction to `G0` of every constructed module.
+- **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
+  relations with their extra ones for isotropic roots, supertraces, and that
+  the Casimir element is a scalar.
+
+**A misprint in the Dictionary.** The constant 32/45 in the dimension formula
+for typical modules of `F(4)` (§33.1) is 6 times too large: it should be
+16/135. The general formula of §39 and the constructed modules `[5,0,0,0]`
+(dimension 512) and `[4,0,0,1]` (2048) agree with each other and not with it.
+
+**Not tested independently:** atypical characters beyond small known cases.
+They rest on the construction and its checks. No other program was available
+to compare with.
+
+## 6. Not covered
 
 The strange algebras `P(n)` and `Q(n)`, Cartan-type algebras, real forms,
 indecomposable modules, and irrational labels or `α`.

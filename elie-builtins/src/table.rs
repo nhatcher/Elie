@@ -33,6 +33,8 @@ macro_rules! add {
     };
 }
 
+pub(crate) use add;
+
 /// Group-taking built-in: the group is the last argument and may be
 /// omitted when a default group is set.
 macro_rules! gadd {
@@ -44,11 +46,11 @@ macro_rules! gadd {
     };
 }
 
-fn int(e: Entry) -> Integer {
+pub(crate) fn int(e: Entry) -> Integer {
     Integer::from(e)
 }
 
-fn boolean(b: bool) -> Integer {
+pub(crate) fn boolean(b: bool) -> Integer {
     Integer::from(b as Entry)
 }
 
@@ -84,6 +86,7 @@ pub(crate) fn register_all(r: &mut Registry) {
     clebsch_gordan_functions(r);
     symmetric_groups(r);
     subgroup_functions(r);
+    crate::super_table::register(r);
     session(r);
 }
 
@@ -404,7 +407,7 @@ fn dense(rep: &Representation, m: &SparseMatrix) -> Result<Matrix> {
 }
 
 /// A generator index, 1-based like the nodes of the Dynkin diagram.
-fn generator(i: Entry, n: usize) -> Result<usize> {
+pub(crate) fn generator(i: Entry, n: usize) -> Result<usize> {
     if i < 1 || i as usize > n {
         return Err(LieError::InvalidArgument(format!("Generator {i} out of range 1..{n}.")));
     }
@@ -427,7 +430,7 @@ pub fn named_generator(rep: &Representation, name: &str) -> Result<SparseMatrix>
 }
 
 /// Non-zero entries as rows `[row, column, value]` (0-based positions).
-fn entries(m: &SparseMatrix) -> Result<Matrix> {
+pub(crate) fn entries(m: &SparseMatrix) -> Result<Matrix> {
     let rows: Vec<Vec<Entry>> = m.triples().map(|(i, j, x)| vec![i as Entry, j as Entry, x]).collect();
     Matrix::from_rows_with_cols(3, &rows)
 }

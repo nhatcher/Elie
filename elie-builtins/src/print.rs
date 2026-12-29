@@ -134,6 +134,8 @@ pub fn format(v: &Value) -> String {
         Value::Grp(g) => g.to_string(),
         Value::Tex(t) => t.clone(),
         Value::Rep(r) => format_rep(r),
+        Value::Sup(s) => s.to_string(),
+        Value::SRep(m) => format_srep(m),
         Value::Void => String::new(),
     }
 }
@@ -153,6 +155,12 @@ pub fn format_inline(v: &Value) -> String {
 /// with `e`, `f`, `h`, or all at once with `show_matrices`).
 pub fn format_rep(r: &elie::representation::Representation) -> String {
     format!("Representation {} of {}, dimension {}", format_vec(r.highest_weight()), r.group(), r.dim())
+}
+
+/// A representation of a superalgebra, as a summary line.
+pub fn format_srep(m: &elie::superalgebra::SuperModule) -> String {
+    let odd = (0..m.dim()).filter(|&v| m.is_odd(v)).count();
+    format!("Representation {} of {}, dimension {}|{}", format_vec(m.highest_weight()), m.algebra(), m.dim() - odd, odd)
 }
 
 #[cfg(test)]

@@ -33,7 +33,7 @@ use crate::integer::Integer;
 use crate::linalg::{lattice_basis, reduce_basis, Coordinates, ModRowSpace};
 use crate::matrix::{vec_to_string, Matrix};
 use crate::rational::Rational;
-use crate::representation::Provenance;
+use crate::representation::{Check, Provenance};
 use crate::sparse::SparseMatrix;
 use crate::Entry;
 use std::collections::HashMap;
@@ -63,6 +63,7 @@ pub struct SuperModule {
     pub(super) e: Vec<SparseMatrix>,
     pub(super) f: Vec<SparseMatrix>,
     provenance: Vec<Option<Provenance>>,
+    checks: Vec<Check>,
 }
 
 impl SuperModule {
@@ -71,6 +72,20 @@ impl SuperModule {
     pub fn new(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<SuperModule> {
         s.check_highest_weight(v)?;
         Builder::new(s, v)?.build(max_dim)
+    }
+
+    /// The same, followed by the verifications of [`SuperModule::verify`],
+    /// whose results are kept in [`SuperModule::checks`].
+    pub fn verified(s: &SuperAlgebra, v: &[Entry], max_dim: usize) -> Result<SuperModule> {
+        let mut m = SuperModule::new(s, v, max_dim)?;
+        m.checks = m.verify()?;
+        Ok(m)
+    }
+
+    /// The verifications made by [`SuperModule::verified`] (none after
+    /// [`SuperModule::new`]).
+    pub fn checks(&self) -> &[Check] {
+        &self.checks
     }
 
     /// The superalgebra.
@@ -402,6 +417,7 @@ impl<'a> Builder<'a> {
             e,
             f,
             provenance: self.provenance,
+            checks: Vec::new(),
         })
     }
 }
