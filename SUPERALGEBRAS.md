@@ -76,6 +76,14 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    Adams operations, with `ψ^k(V) = ψ^k(V_0) + (-1)^{k-1} ψ^k(V_1)`. A
    non-trivial irreducible module of `q(n)` has equal even and odd parts, so
    there `ψ^k = 0` for even `k`, and both powers agree.
+10. **Restriction** to `t ⊂ s`: restrict the `G0`-character to the even part of
+   `t`, then find composition factors. A regular embedding is given by the
+   images `β_i` of the simple roots of `t`; the products `(β_i, β_j)` must be
+   proportional to `(α_i, α_j)`, no `β_i - β_j` may be a root, and the labels
+   of a restricted weight are the `(λ, β_i)`. `osp(m|2n) ⊂ sl(m|2n)` and
+   `osp(2k+1|2n) ⊂ osp(2k+2|2n)` are not regular and have their own maps.
+   Weights of `sl(n|n)` do not determine its grading, so there the `β_i` are
+   needed, not only a restriction matrix.
 
 ## 4. Code
 
@@ -87,6 +95,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
 | `powers.rs` | symmetric and exterior powers, Schur functors |
+| `restriction.rs` | embeddings of superalgebras, restriction |
 | `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
 | `defect_one.rs` | atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` |
 
@@ -123,6 +132,10 @@ to 25 s. Characters do not need it: the same
   counted from constructed modules of 13 algebras and from characters of
   `q(n)`; with `V⊗V` and `V⊗V⊗V`; and, for the defining module of `sl(m|n)`,
   with the theorem that Schur functors give irreducible modules or 0.
+- **Restriction:** the restricted labels are the eigenvalues of
+  `[e_β, f_β]` in constructed modules; from `sl(m|n)` to `sl(m-1|n)` and
+  `sl(m|n-1)`, partitions lose a horizontal or a vertical strip; dimensions
+  for 26 pairs; restriction in steps equals restriction at once.
 - **Consistency:** dimensions and superdimensions of tensor products; the
   restriction to `G0` of every constructed module.
 - **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
@@ -167,7 +180,8 @@ limit.
 - Indecomposable structure: tensor products give composition factors only;
   no projective covers, extensions, or Kac modules as objects.
 - Clebsch-Gordan coefficients.
-- Restriction to anything but the even part.
+- Restriction to a direct sum of two superalgebras (one summand and a
+  commuting torus are covered).
 - Infinite-dimensional modules (Verma modules, unitary modules).
 - Irrational labels or `α`; non-integral weights of `q(n)`.
 - Matrices for `q(n)`, and the distinction between modules of `q(n)` that

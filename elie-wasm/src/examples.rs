@@ -612,6 +612,20 @@ print(`certainly a direct sum? ${splits(t, s) == 1}`);
 t",
     },
     Example {
+        title: "Restriction to a subalgebra",
+        category: "Superalgebras",
+        description: "Branching between superalgebras, standard and exceptional.",
+        code: "// osp(5|2) to osp(3|2)
+let s = osp(5, 2);
+print(branch(adjoint(s), osp(3,2), s));
+// Inside G(3): the roots to which the simple roots of D(2,1;3) go
+let g = superalgebra(\"G(3)\");
+print(embeddings(superalgebra(\"D(2,1;3)\"), g));
+print(branch(adjoint(g), superalgebra(\"D(2,1;3)\"), g));
+// q(3) to q(2), in partitions
+to_part(branch(from_part([3,1], q(3)), q(2), q(3)), q(2))",
+    },
+    Example {
         title: "Symmetric and exterior powers",
         category: "Superalgebras",
         description: "Exterior powers of a superspace do not stop.",

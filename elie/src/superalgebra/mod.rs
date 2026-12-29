@@ -22,6 +22,7 @@ mod module;
 mod osp;
 mod powers;
 mod queer;
+mod restriction;
 mod systems;
 mod tensor;
 mod verify;
@@ -30,6 +31,7 @@ mod weights;
 pub use diagram::{Bond, Dynkin, NodeKind};
 pub use module::{SuperModule, SuperWeightSpace};
 pub use queer::{QueerAlgebra, MAX_QUEER_N};
+pub use restriction::Embedding;
 pub use systems::SimpleSystem;
 
 use crate::error::{check_len, invalid, LieError, Result};

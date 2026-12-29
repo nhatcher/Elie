@@ -177,6 +177,8 @@ let V = rep_matrices(v, s);              // integer matrices
 | `dim(v,s)`, `sdim(v,s)`, `casimir(v,s)` | dimension, superdimension, Casimir eigenvalue |
 | `branch(v,s)`, `branch(v,s,p)` | restriction to the even part; only vectors of parity `p` |
 | `adjoint(s)`, `tensor(v,w,s)`, `tensor(p,q,s)`, `splits(p,s)` | see below |
+| `branch(v,t,s)`, `res_mat(t,s)` | restriction to `t` in its standard embedding; see below |
+| `branch(v,t,m,s)`, `branch_roots(v,t,r,s)`, `embeddings(t,s)` | other embeddings |
 | `sym_tensor(n,v,s)`, `alt_tensor(n,v,s)`, `plethysm(l,v,s)` | composition factors of the symmetric and exterior powers, and of the Schur functor of the partition `l`; `v` may also be a polynomial of composition factors |
 | `rep_matrices(v,s)` | matrices, dimension up to 10 000. All functions of the previous section apply, and `parities(V)`, `sdim(V)` |
 
@@ -184,6 +186,15 @@ let V = rep_matrices(v, s);              // integer matrices
   *composition factors*. `splits(p, s)` is 1 when at most one of them is
   atypical, and the product is then certainly their direct sum; 0 means that
   this is not known. For `osp(1|2n)` it is always 1.
+- **Restriction.** `branch(v, t, s)` gives the composition factors for the
+  standard embedding: `sl(p|q)` in `sl(m|n)`, `osp(p|2q)` in `osp(m|2n)`,
+  `osp(m|2n)` in `sl(m|2n)`, `sl(m|n)` in `osp(2m|2n)`. For the exceptional
+  algebras it works when all embeddings are alike. `embeddings(t, s)` lists the
+  different ones, by the roots of `s` (in simple roots) to which the simple
+  roots of `t` go; pass these as rows to `branch_roots(v, t, rows, s)`. Or give a
+  restriction matrix: `branch(v, t, m, s)`; columns beyond the rank of `t` are
+  weights of a torus. Charges may become fractions; the error then says
+  which charge unit to use.
 - **Parity.** The highest weight vector is taken to be even. This matters for
   powers: odd vectors anticommute in a symmetric power. If the highest weight
   vector is odd, exchange `sym_tensor` and `alt_tensor`. So the adjoint
@@ -221,6 +232,8 @@ to_part(t, s)                            // 2X[2,1,0] +2X[3,0,0]
 - `from_part` and `to_part` convert weights, and polynomials of weights.
   Everything else uses weights of the even part, like the other
   superalgebras.
+- `branch(v, q(m), q(n))` restricts to the first `m` coordinates, and
+  `branch(v, q(n), sl(n,n))` from `sl(n|n)`.
 - Available: `dim`, `sdim`, `branch`, `tensor`, `sym_tensor`, `alt_tensor`,
   `plethysm`, `adjoint`, `is_finite_dim`,
   `is_typical`, `is_type_q`, `even_part`, `Lie_rank`.

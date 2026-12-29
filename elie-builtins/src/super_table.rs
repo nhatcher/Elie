@@ -3,7 +3,7 @@
 use crate::registry::{Builtin, Registry, Session};
 use crate::table::{add, boolean, entries, generator, int, MAX_DENSE_DIM};
 use crate::value::{Type, Value};
-use elie::superalgebra::{Family, SuperModule};
+use elie::superalgebra::{Embedding, Family, SuperModule};
 use elie::{Entry, Integer, LieError, Matrix, Poly, QueerAlgebra, Rational, Result, SparseMatrix, SuperAlgebra};
 
 use Type::{Grp as G, Int as I, Mat as M, Pol as P, Queer as Q, SRep as R, Sup as S, Tex as T, Vec as V};
@@ -61,6 +61,25 @@ fn simple_systems(s: &SuperAlgebra) -> Result<String> {
         out.push(names.split(", ").zip(&d.nodes).map(|(r, k)| format!("{} {r}", k.symbol())).collect::<Vec<_>>().join(", "));
     }
     Ok(out.join("\n"))
+}
+
+/// The embedding with the given images of the simple roots, one per row.
+fn regular(t: &SuperAlgebra, roots: &Matrix, s: &SuperAlgebra) -> Result<Embedding> {
+    Embedding::regular(t, s, &roots.to_rows())
+}
+
+/// One line per kind of regular embedding.
+fn embeddings(t: &SuperAlgebra, s: &SuperAlgebra) -> Result<String> {
+    let line = |(roots, e): &(Vec<Vec<Entry>>, Embedding)| {
+        let rows = roots.iter().map(|r| elie::matrix::vec_to_string(r)).collect::<Vec<_>>().join(",");
+        let adjoint = e.restrict(&s.adjoint()).map_or_else(|x| x.to_string(), |p| format!("adjoint -> {}", crate::print::format_pol(&p)));
+        format!("[{rows}]  {adjoint}")
+    };
+    let found = Embedding::search(t, s)?;
+    if found.is_empty() {
+        return Ok(format!("{t} is not a regular subalgebra of {s}."));
+    }
+    Ok(found.iter().map(line).collect::<Vec<_>>().join("\n"))
 }
 
 /// `Σ c·f(λ)` over the terms of a polynomial.
@@ -159,6 +178,13 @@ fn basic(r: &mut Registry) {
         };
         a[1].as_sup().branch_parity(a[0].as_vec(), odd)?
     });
+    add!(r, "branch", [V, S, S] -> P, false, "Composition factors of the restriction to a sub-superalgebra: branch(v, t, s) for the standard embedding of t in s.", |_s, a| Embedding::standard(a[1].as_sup(), a[2].as_sup())?.restrict(a[0].as_vec())?);
+    add!(r, "branch", [P, S, S] -> P, false, "The same for a representation given by its composition factors.", |_s, a| Embedding::standard(a[1].as_sup(), a[2].as_sup())?.restrict_poly(a[0].as_pol())?);
+    add!(r, "branch", [V, S, M, S] -> P, false, "The same for the embedding with a given restriction matrix. More columns than the rank of t are weights of a torus that commutes with t.", |_s, a| a[3].as_sup().restrict_by_matrix(a[0].as_vec(), a[1].as_sup(), a[2].as_mat())?);
+    add!(r, "branch_roots", [V, S, M, S] -> P, false, "The same for the embedding that sends the simple roots of t to the roots of s in the rows of a matrix (in simple roots).", |_s, a| regular(a[1].as_sup(), a[2].as_mat(), a[3].as_sup())?.restrict(a[0].as_vec())?);
+    add!(r, "res_mat", [S, S] -> M, false, "Restriction matrix of the standard embedding of t in s: res_mat(t, s).", |_s, a| Embedding::standard(a[0].as_sup(), a[1].as_sup())?.matrix()?);
+    add!(r, "res_mat", [S, M, S] -> M, false, "Restriction matrix of the embedding of t in s with the given images of the simple roots, one per row.", |_s, a| regular(a[0].as_sup(), a[1].as_mat(), a[2].as_sup())?.matrix()?);
+    add!(r, "embeddings", [S, S] -> T, false, "Regular embeddings of t in s: the images of the simple roots of t, and the restriction of the adjoint representation. One line for each that restricts the roots differently.", |_s, a| embeddings(a[0].as_sup(), a[1].as_sup())?);
     add!(r, "tensor", [V, V, S] -> P, false, "Composition factors of the tensor product. It need not be their direct sum; see splits.", |_s, a| a[2].as_sup().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
     add!(r, "tensor", [P, P, S] -> P, false, "Composition factors of the tensor product of two representations given by theirs.", |_s, a| a[2].as_sup().tensor(a[0].as_pol(), a[1].as_pol())?);
     add!(r, "sym_tensor", [I, V, S] -> P, false, "Composition factors of the n-th symmetric power; the highest weight vector is even.", |_s, a| a[2].as_sup().sym_alt_tensor(false, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
@@ -250,6 +276,9 @@ fn queer(r: &mut Registry) {
     add!(r, "dim", [P, Q] -> I, false, "Dimension of a sum of irreducible representations.", |_s, a| sum(a[0].as_pol(), |v| a[1].as_queer().dim(v))?);
     add!(r, "sdim", [V, Q] -> I, false, "Superdimension of the irreducible representation: 0 unless it is trivial.", |_s, a| a[1].as_queer().sdim(a[0].as_vec())?);
     add!(r, "branch", [V, Q] -> P, false, "Restriction of the irreducible representation to the even part: for a partition, a power of 2 times the Schur P-function in Schur functions.", |_s, a| a[1].as_queer().branch(a[0].as_vec())?);
+    add!(r, "branch", [V, Q, Q] -> P, false, "Composition factors of the restriction to q(m) on the first m coordinates: branch(v, q(m), q(n)).", |_s, a| a[2].as_queer().restrict(&Poly::x(a[0].as_vec()), a[1].as_queer())?);
+    add!(r, "branch", [P, Q, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().restrict(a[0].as_pol(), a[1].as_queer())?);
+    add!(r, "branch", [V, Q, S] -> P, false, "Composition factors of the restriction from sl(n|n) to q(n).", |_s, a| a[1].as_queer().restrict_from_sl(a[2].as_sup(), a[0].as_vec())?);
     add!(r, "adjoint", [Q] -> P, false, "Composition factors of the adjoint representation.", |_s, a| a[0].as_queer().adjoint());
     add!(r, "tensor", [V, V, Q] -> P, false, "Composition factors of the tensor product, up to exchange of even and odd. For partitions the product is their direct sum.", |_s, a| a[2].as_queer().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
     add!(r, "tensor", [P, P, Q] -> P, false, "The same for two representations given by their composition factors.", |_s, a| a[2].as_queer().tensor(a[0].as_pol(), a[1].as_pol())?);
