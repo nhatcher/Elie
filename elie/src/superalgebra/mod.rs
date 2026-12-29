@@ -17,6 +17,7 @@ mod characters;
 mod diagram;
 mod module;
 mod systems;
+mod tensor;
 mod weights;
 
 pub use characters::MAX_CONSTRUCTED_DIM;

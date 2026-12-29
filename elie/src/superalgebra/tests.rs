@@ -1,4 +1,5 @@
 use super::*;
+use crate::poly::Poly;
 
 fn alg(s: &str) -> SuperAlgebra {
     s.parse().unwrap()
@@ -433,4 +434,127 @@ fn restriction_of_the_adjoint() {
     let e = s.dim(&[1, 0, 0, 0]).unwrap_err().to_string();
     assert!(e.contains("not the highest weight"), "{e}");
     assert!(SuperModule::new(&s, &[4, 0, 0, 0], 100).is_err());
+}
+
+fn tensor(s: &SuperAlgebra, v: &[Entry], w: &[Entry]) -> Poly {
+    s.tensor(&Poly::x(v), &Poly::x(w)).unwrap()
+}
+
+/// The dimension and superdimension of `V ⊗ W` against its factors.
+fn check_tensor(s: &SuperAlgebra, v: &[Entry], w: &[Entry]) {
+    let t = s.graded_tensor(v, w).unwrap();
+    let r = s.rank();
+    let (mut d, mut sd) = (Integer::ZERO, Integer::ZERO);
+    for (e, c) in t.terms() {
+        d += s.dim(&e[..r]).unwrap() * c;
+        let x = s.sdim(&e[..r]).unwrap() * c;
+        if e[r].rem_euclid(2) == 0 { sd += x } else { sd -= x }
+    }
+    assert_eq!(d, s.dim(v).unwrap() * s.dim(w).unwrap(), "{s} {v:?} {w:?}");
+    assert_eq!(sd, s.sdim(v).unwrap() * s.sdim(w).unwrap(), "{s} {v:?} {w:?}");
+    let swapped = s.graded_tensor(w, v).unwrap();
+    assert_eq!(t, swapped, "{s} {v:?} {w:?}");
+}
+
+#[test]
+fn tensor_products_osp12() {
+    // R_i ⊗ R_j = ⊕ R_k, k = |i-j|, |i-j|+1/2, .., i+j (Dictionary, §52).
+    let s = alg("osp(1|2)");
+    for i in 0..5 {
+        for j in 0..5 {
+            let expected = Poly::from_terms(1, ((i - j as Entry).abs()..=i + j).map(|k| (vec![k], Integer::ONE))).unwrap();
+            assert_eq!(tensor(&s, &[i], &[j]), expected);
+        }
+    }
+}
+
+#[test]
+fn tensor_products_sl21() {
+    // Typical ⊗ typical without atypical factors (Dictionary, §53):
+    // ⊕_{n=0}^{2 min} π(b, j-n) ⊕_{n=1}^{2 min - 1} π(b, j-n)
+    // ⊕_{n=0}^{2 min - 1} (π(b+½, j-½-n) ⊕ π(b-½, j-½-n)).
+    // Here π(b, j) has top sl(2)-spin j - ½ and labels a_1 = 2j - 1,
+    // a_2 = -b - j: b = ∓j gives (λ+ρ, β) = 0 for the two odd roots.
+    let s = SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 5).unwrap();
+    let pi = |b: &Rational, j2: Entry| s.from_kac_labels(&[q(j2 - 1, 1), b.neg().sub(&q(j2, 2))]).unwrap();
+    for (j1, j2) in [(1, 1), (1, 2), (2, 2), (3, 2), (3, 3)] {
+        let (b1, b2) = (q(1, 5), q(2, 5));
+        let b = b1.add(&b2);
+        let m = j1.min(j2);
+        let mut terms = Vec::new();
+        for n in 0..=m {
+            terms.extend((j1 + j2 - 2 * n > 0).then(|| pi(&b, j1 + j2 - 2 * n)));
+        }
+        for n in 1..m {
+            terms.push(pi(&b, j1 + j2 - 2 * n));
+        }
+        for n in 0..m {
+            for h in [q(1, 2), q(-1, 2)] {
+                terms.push(pi(&b.add(&h), j1 + j2 - 1 - 2 * n));
+            }
+        }
+        let expected = Poly::from_terms(2, terms.into_iter().map(|v| (v, Integer::ONE))).unwrap();
+        let t = tensor(&s, &pi(&b1, j1), &pi(&b2, j2));
+        assert_eq!(t, expected, "{j1} {j2}");
+        assert!(s.splits(&t).unwrap());
+    }
+}
+
+#[test]
+fn tensor_products_of_defining_modules() {
+    // V ⊗ V = S²V + Λ²V for sl(m|n), of dimensions known from super
+    // Young tableaux; V ⊗ V* has the trivial module as a factor, twice for
+    // sl(n|n).
+    let s = alg("sl(3|2)");
+    let v = s.from_kac_labels(&rationals(&[1, 0, 0, 0])).unwrap();
+    let t = tensor(&s, &v, &v);
+    let mut dims: Vec<Integer> = t.terms().map(|(e, _)| s.dim(e).unwrap()).collect();
+    dims.sort();
+    assert_eq!(dims, [Integer::from(12), Integer::from(13)]);
+    let dual = |s: &SuperAlgebra| {
+        // Highest weight -δ_n.
+        let r = s.rank();
+        let mut l = vec![Rational::ZERO; r];
+        l[r - 1] = Rational::ONE;
+        s.from_kac_labels(&l).unwrap()
+    };
+    assert_eq!(tensor(&s, &v, &dual(&s)), Poly::x(&s.adjoint()).add(&Poly::x(&[0; 4])).unwrap());
+    let s = alg("sl(2|2)");
+    let v = s.from_kac_labels(&rationals(&[1, 0, 0])).unwrap();
+    let t = tensor(&s, &v, &dual(&s));
+    assert_eq!(t, Poly::x(&s.adjoint()).add(&Poly::monomial(Integer::from(2), &[0; 3])).unwrap());
+    assert!(!s.splits(&t).unwrap());
+    // osp(M|2n): the same with the invariant form; Λ² or S² is the adjoint.
+    let s = alg("osp(3|2)");
+    let t = tensor(&s, &[0, 1], &[0, 1]);
+    assert_eq!(t.coef_of(&s.adjoint()).unwrap(), Integer::ONE);
+    assert_eq!(t.coef_of(&[0, 0]).unwrap(), Integer::ONE);
+    assert_eq!(t.len(), 3);
+}
+
+#[test]
+fn tensor_products_small() {
+    for name in ["sl(2|1)", "sl(2|2)", "osp(1|4)", "osp(2|2)", "osp(3|2)", "osp(4|2)", "D(2,1;2/3)", "sl(3|1)"] {
+        let s = alg(name);
+        let v: Vec<_> = weight_box(s.rank(), 2).into_iter().filter(|v| v.iter().sum::<Entry>() <= 3 && s.is_finite_dimensional(v).unwrap()).take(9).collect();
+        for (i, a) in v.iter().enumerate() {
+            for b in &v[i..] {
+                check_tensor(&s, a, b);
+            }
+        }
+    }
+}
+
+#[test]
+fn tensor_squares_of_adjoints() {
+    for name in ["F(4)", "G(3)", "sl(3|2)", "sl(2|2)", "osp(5|2)", "osp(2|4)", "osp(1|6)"] {
+        let s = alg(name);
+        check_tensor(&s, &s.adjoint(), &s.adjoint());
+    }
+}
+
+#[test]
+fn not_a_restriction() {
+    let s = alg("osp(3|2)");
+    assert!(s.composition_factors(&Poly::x(&[1, 1, 0])).is_err());
 }
