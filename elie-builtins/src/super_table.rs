@@ -161,6 +161,12 @@ fn basic(r: &mut Registry) {
     });
     add!(r, "tensor", [V, V, S] -> P, false, "Composition factors of the tensor product. It need not be their direct sum; see splits.", |_s, a| a[2].as_sup().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
     add!(r, "tensor", [P, P, S] -> P, false, "Composition factors of the tensor product of two representations given by theirs.", |_s, a| a[2].as_sup().tensor(a[0].as_pol(), a[1].as_pol())?);
+    add!(r, "sym_tensor", [I, V, S] -> P, false, "Composition factors of the n-th symmetric power; the highest weight vector is even.", |_s, a| a[2].as_sup().sym_alt_tensor(false, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "sym_tensor", [I, P, S] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_sup().sym_alt_tensor(false, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "alt_tensor", [I, V, S] -> P, false, "Composition factors of the n-th exterior power; the highest weight vector is even.", |_s, a| a[2].as_sup().sym_alt_tensor(true, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "alt_tensor", [I, P, S] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_sup().sym_alt_tensor(true, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "plethysm", [V, V, S] -> P, false, "Composition factors of the Schur functor S^lambda of an irreducible representation; the highest weight vector is even.", |_s, a| a[2].as_sup().plethysm(a[0].as_vec(), &Poly::x(a[1].as_vec()))?);
+    add!(r, "plethysm", [V, P, S] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_sup().plethysm(a[0].as_vec(), a[1].as_pol())?);
     add!(r, "splits", [P, S] -> I, false, "1 if a representation with these composition factors is certainly their direct sum (at most one is atypical), 0 if that is not certain.", |_s, a| boolean(a[1].as_sup().splits(a[0].as_pol())?));
     // Matrices.
     add!(r, "rep_matrices", [V, S] -> R, false, "The irreducible representation with this highest weight, as integer matrices.", |_s, a| {
@@ -247,4 +253,10 @@ fn queer(r: &mut Registry) {
     add!(r, "adjoint", [Q] -> P, false, "Composition factors of the adjoint representation.", |_s, a| a[0].as_queer().adjoint());
     add!(r, "tensor", [V, V, Q] -> P, false, "Composition factors of the tensor product, up to exchange of even and odd. For partitions the product is their direct sum.", |_s, a| a[2].as_queer().tensor(&Poly::x(a[0].as_vec()), &Poly::x(a[1].as_vec()))?);
     add!(r, "tensor", [P, P, Q] -> P, false, "The same for two representations given by their composition factors.", |_s, a| a[2].as_queer().tensor(a[0].as_pol(), a[1].as_pol())?);
+    add!(r, "sym_tensor", [I, V, Q] -> P, false, "Composition factors of the n-th symmetric power, up to exchange of even and odd.", |_s, a| a[2].as_queer().sym_alt_tensor(false, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "sym_tensor", [I, P, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().sym_alt_tensor(false, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "alt_tensor", [I, V, Q] -> P, false, "Composition factors of the n-th exterior power, up to exchange of even and odd.", |_s, a| a[2].as_queer().sym_alt_tensor(true, a[0].as_entry()?, &Poly::x(a[1].as_vec()))?);
+    add!(r, "alt_tensor", [I, P, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().sym_alt_tensor(true, a[0].as_entry()?, a[1].as_pol())?);
+    add!(r, "plethysm", [V, V, Q] -> P, false, "Composition factors of the Schur functor S^lambda of an irreducible representation, up to exchange of even and odd.", |_s, a| a[2].as_queer().plethysm(a[0].as_vec(), &Poly::x(a[1].as_vec()))?);
+    add!(r, "plethysm", [V, P, Q] -> P, false, "The same for a representation given by its composition factors.", |_s, a| a[2].as_queer().plethysm(a[0].as_vec(), a[1].as_pol())?);
 }

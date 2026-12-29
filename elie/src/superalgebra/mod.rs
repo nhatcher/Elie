@@ -20,6 +20,7 @@ mod diagram;
 mod kac;
 mod module;
 mod osp;
+mod powers;
 mod queer;
 mod systems;
 mod tensor;

@@ -72,6 +72,10 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    this the entries grow with depth and overflow (`G(3)` `[4,1,0]`).
 8. **Tensor products**: multiply the `G0`-characters and strip irreducible
    characters from the top.
+9. **Symmetric and exterior powers, Schur functors**: as for groups, from the
+   Adams operations, with `ψ^k(V) = ψ^k(V_0) + (-1)^{k-1} ψ^k(V_1)`. A
+   non-trivial irreducible module of `q(n)` has equal even and odd parts, so
+   there `ψ^k = 0` for even `k`, and both powers agree.
 
 ## 4. Code
 
@@ -82,6 +86,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `weights.rs` | labels, finite dimension, atypicality, typical dimension |
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
+| `powers.rs` | symmetric and exterior powers, Schur functors |
 | `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
 | `defect_one.rs` | atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` |
 
@@ -114,6 +119,10 @@ to 25 s. Characters do not need it: the same
   (`--ignored`); with
   those of `osp(4|2)` for `D(2,1;1)`, labels up to 14; and the
   superdimensions with those in [M].
+- **Powers:** compared with the weights of symmetric and exterior powers
+  counted from constructed modules of 13 algebras and from characters of
+  `q(n)`; with `V⊗V` and `V⊗V⊗V`; and, for the defining module of `sl(m|n)`,
+  with the theorem that Schur functors give irreducible modules or 0.
 - **Consistency:** dimensions and superdimensions of tensor products; the
   restriction to `G0` of every constructed module.
 - **Relations:** `verify` checks `[e_i, f_j]`, `[h_i, e_j]`, the Serre
@@ -159,7 +168,6 @@ limit.
   no projective covers, extensions, or Kac modules as objects.
 - Clebsch-Gordan coefficients.
 - Restriction to anything but the even part.
-- Symmetric and exterior powers, plethysm.
 - Infinite-dimensional modules (Verma modules, unitary modules).
 - Irrational labels or `α`; non-integral weights of `q(n)`.
 - Matrices for `q(n)`, and the distinction between modules of `q(n)` that

@@ -612,6 +612,21 @@ print(`certainly a direct sum? ${splits(t, s) == 1}`);
 t",
     },
     Example {
+        title: "Symmetric and exterior powers",
+        category: "Superalgebras",
+        description: "Exterior powers of a superspace do not stop.",
+        code: "let s = sl(2, 1);
+let v = from_kac_labels([1,0], s);       // the defining representation, 2|1
+for n in 1..6 {
+    let a = alt_tensor(n, v, s);
+    let b = sym_tensor(n, v, s);
+    print(`n = ${n}:  exterior ${a}, dim ${dim(a, s)};  symmetric ${b}, dim ${dim(b, s)}`);
+}
+// The adjoint representation of osp(3|2) is the symmetric square of the
+// defining one, whose highest weight vector is taken to be even
+sym_tensor(2, [0,1], osp(3,2)) == adjoint(osp(3,2))",
+    },
+    Example {
         title: "Matrices of a superalgebra",
         category: "Superalgebras",
         description: "The 17-dimensional adjoint representation of D(2,1;1/2).",

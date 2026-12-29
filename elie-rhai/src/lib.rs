@@ -646,6 +646,11 @@ mod tests {
         assert_eq!(ev(&mut l, "let t = tensor([1], [2], osp(1,2)); t"), "1X[1] +1X[2] +1X[3]");
         assert_eq!(ev(&mut l, "splits(t, osp(1,2))"), "1");
         assert_eq!(ev(&mut l, "dim(tensor(adjoint(s), adjoint(s), s), s)"), "64");
+        assert_eq!(ev(&mut l, "sym_tensor(2, [0,1], osp(3,2)) == adjoint(osp(3,2))"), "true");
+        assert_eq!(ev(&mut l, "let p = sym_tensor(2, v, s) + alt_tensor(2, v, s); p == tensor(v, v, s)"), "true");
+        assert_eq!(ev(&mut l, "plethysm([1,1], v, s) == alt_tensor(2, v, s) && dim(plethysm([2,1], v, s), s) == 8"), "true");
+        assert_eq!(ev(&mut l, "dim(sym_tensor(3, adjoint(s), s), s)"), "88");
+        assert!(ev(&mut l, "sym_tensor(-1, v, s)").contains("negative"));
         assert_eq!(ev(&mut l, "let V = rep_matrices(v, s); V"), "Representation [1,1] of sl(2|1), dimension 2|1");
         assert_eq!(ev(&mut l, "V.e(2) * V.f(2) + V.f(2) * V.e(2) == V.h(2)"), "true");
         assert_eq!(ev(&mut l, "V.e(1) * V.f(1) - V.f(1) * V.e(1) == V.h(1)"), "true");
@@ -672,6 +677,8 @@ mod tests {
         let mut l = LieEngine::new();
         assert_eq!(ev(&mut l, "let s = q(3); `${s} ${even_part(s)} ${dim(s)} ${sdim(s)} ${Lie_rank(s)}`"), "q(3) A2T1 18 0 3");
         assert_eq!(ev(&mut l, "s == q(3) && s != q(2)"), "true");
+        assert_eq!(ev(&mut l, "to_part(sym_tensor(4, from_part([1], s), s), s)"), "1X[4,0,0]");
+        assert_eq!(ev(&mut l, "to_part(plethysm([2,1], from_part([1], s), s), s)"), "2X[2,1,0] +1X[3,0,0]");
         assert_eq!(ev(&mut l, "let v = from_part([2,1], s); v"), "[1,1,3]");
         assert_eq!(ev(&mut l, "to_part(v, s)"), "[2,1,0]");
         assert_eq!(ev(&mut l, "`${dim(v,s)} ${sdim(v,s)} ${is_typical(v,s)} ${is_type_q(v,s)} ${is_finite_dim(v,s)}`"), "16 0 1 0 1");

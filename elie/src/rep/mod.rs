@@ -449,8 +449,13 @@ pub fn sym_alt_tensor(g: &Group, alt: bool, m: Entry, p: &Poly) -> Result<Poly> 
         1 => return Ok(p.clone()),
         _ => {}
     }
-    let m = m as usize;
-    let adams_p: Vec<Poly> = (1..=m).map(|n| adams(g, n as Entry, p)).collect::<Result<_>>()?;
+    let adams_p: Vec<Poly> = (1..=m).map(|n| adams(g, n, p)).collect::<Result<_>>()?;
+    sym_alt_from_adams(g, alt, &adams_p)
+}
+
+/// The power of degree `adams_p.len()`, given `ψ^1, ψ^2, ..`.
+pub(crate) fn sym_alt_from_adams(g: &Group, alt: bool, adams_p: &[Poly]) -> Result<Poly> {
+    let (r, m) = (g.rank(), adams_p.len());
     let mut q = vec![Poly::one(r)];
     for n in 1..=m {
         let mut acc = PolyAccumulator::new(r);
@@ -476,13 +481,19 @@ pub fn sym_alt_tensor(g: &Group, alt: bool, m: Entry, p: &Poly) -> Result<Poly> 
 pub fn plethysm(g: &Group, lambda: &[Entry], p: &Poly) -> Result<Poly> {
     let n = symmetric::check_part(lambda)?;
     g.check_poly(p)?;
-    let r = g.rank();
-    match n {
-        0 => return Ok(Poly::one(r)),
-        1 => return Ok(p.clone()),
-        _ => {}
+    if n == 1 {
+        return Ok(p.clone());
     }
     let adams_p: Vec<Poly> = (1..=n).map(|i| adams(g, i, p)).collect::<Result<_>>()?;
+    plethysm_from_adams(g, lambda, &adams_p)
+}
+
+/// The plethysm for a partition `λ` of `adams_p.len()`, given `ψ^1, ψ^2, ..`.
+pub(crate) fn plethysm_from_adams(g: &Group, lambda: &[Entry], adams_p: &[Poly]) -> Result<Poly> {
+    let (r, n) = (g.rank(), adams_p.len());
+    if n == 0 {
+        return Ok(Poly::one(r));
+    }
     let chi = symmetric::mn_char(lambda)?;
     let mut acc = PolyAccumulator::new(r);
     for (mu, c) in chi.terms() {

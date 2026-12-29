@@ -177,13 +177,20 @@ let V = rep_matrices(v, s);              // integer matrices
 | `dim(v,s)`, `sdim(v,s)`, `casimir(v,s)` | dimension, superdimension, Casimir eigenvalue |
 | `branch(v,s)`, `branch(v,s,p)` | restriction to the even part; only vectors of parity `p` |
 | `adjoint(s)`, `tensor(v,w,s)`, `tensor(p,q,s)`, `splits(p,s)` | see below |
+| `sym_tensor(n,v,s)`, `alt_tensor(n,v,s)`, `plethysm(l,v,s)` | composition factors of the symmetric and exterior powers, and of the Schur functor of the partition `l`; `v` may also be a polynomial of composition factors |
 | `rep_matrices(v,s)` | matrices, dimension up to 10 000. All functions of the previous section apply, and `parities(V)`, `sdim(V)` |
 
 - **Tensor products are not always direct sums.** `tensor` returns the
   *composition factors*. `splits(p, s)` is 1 when at most one of them is
   atypical, and the product is then certainly their direct sum; 0 means that
   this is not known. For `osp(1|2n)` it is always 1.
-- **Parity.** The highest weight vector is taken to be even.
+- **Parity.** The highest weight vector is taken to be even. This matters for
+  powers: odd vectors anticommute in a symmetric power. If the highest weight
+  vector is odd, exchange `sym_tensor` and `alt_tensor`. So the adjoint
+  representation of `osp(M|2n)`, `M ≠ 2`, is `sym_tensor(2, v, s)` of the defining one,
+  whose highest weight belongs to `sp(2n)`; and for the symmetric square of the
+  adjoint representation of `sl(m|n)`, whose highest root is odd, use
+  `alt_tensor`.
 - **The odd node.** `e_i f_i + f_i e_i = h_i` for it. When a label is a
   fraction, its `e` and `h` are multiplied by the common denominator so that
   all matrices are integral.
@@ -214,7 +221,8 @@ to_part(t, s)                            // 2X[2,1,0] +2X[3,0,0]
 - `from_part` and `to_part` convert weights, and polynomials of weights.
   Everything else uses weights of the even part, like the other
   superalgebras.
-- Available: `dim`, `sdim`, `branch`, `tensor`, `adjoint`, `is_finite_dim`,
+- Available: `dim`, `sdim`, `branch`, `tensor`, `sym_tensor`, `alt_tensor`,
+  `plethysm`, `adjoint`, `is_finite_dim`,
   `is_typical`, `is_type_q`, `even_part`, `Lie_rank`.
 - **Tensor products** of representations with all `λ_i ≥ 0`, or all `λ_i ≤ 0`,
   are direct sums. Otherwise the result gives composition factors.
