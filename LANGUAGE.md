@@ -193,6 +193,9 @@ let V = rep_matrices(v, s);              // integer matrices
   constructed (up to dimension 20 000), which takes tens of seconds or
   minutes when weights have multiplicities near 100 or more.
 
+References, and misprints found in them, are in
+[`SUPERALGEBRAS.md`](SUPERALGEBRAS.md#9-references).
+
 ### The queer superalgebra `q(n)`
 
 `q(n)`, `n` up to 12, consists of the matrices `(A B; B A)` of `gl(n|n)`.

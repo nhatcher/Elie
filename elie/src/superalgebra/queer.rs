@@ -12,6 +12,9 @@
 //! is the number of non-zero `λ_i`: it is an irreducible module of a Clifford
 //! algebra. Modules that differ by exchanging even and odd are identified
 //! here; for odd `l` they are isomorphic anyway.
+//!
+//! **References** (Sergeev, Penkov, Brundan, Cheng), and a misprint in one of
+//! Brundan's examples: `SUPERALGEBRAS.md`, sections 8 and 9.
 
 use crate::error::{check_len, invalid, LieError, Result};
 use crate::group::{Group, LieType};

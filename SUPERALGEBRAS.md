@@ -1,9 +1,9 @@
 # Lie superalgebras in Elie
 
 Design notes for the basic Lie superalgebras: `sl(m|n)`,
-`osp(M|2n)`, `D(2,1;α)`, `F(4)` and `G(3)`. Reference: L. Frappat,
-A. Sciarrino, P. Sorba, *Dictionary on Lie Superalgebras*,
-[hep-th/9607161](https://arxiv.org/abs/hep-th/9607161) ("the Dictionary").
+`osp(M|2n)`, `D(2,1;α)`, `F(4)` and `G(3)`, and for `q(n)`. The main
+reference is the *Dictionary on Lie Superalgebras* [FSS] ("the Dictionary").
+References are in section 9, and misprints found in them in section 8.
 
 ## 1. What is different from Lie algebras
 
@@ -87,10 +87,7 @@ is within the limit of 20 000 on the dimension.
   relations with their extra ones for isotropic roots, supertraces, and that
   the Casimir element is a scalar.
 
-**A misprint in the Dictionary.** The constant 32/45 in the dimension formula
-for typical modules of `F(4)` (§33.1) is 6 times too large: it should be
-16/135. The general formula of §39 and the constructed modules `[5,0,0,0]`
-(dimension 512) and `[4,0,0,1]` (2048) agree with each other and not with it.
+The Dictionary's formula for `F(4)` has a misprint; see section 8.
 
 **Not tested independently:** atypical characters beyond small known cases.
 They rest on the construction and its checks. No other program was available
@@ -111,23 +108,19 @@ of sections 1-3 applies. It is a separate type, `QueerAlgebra` (`queer.rs`).
 - **Weights** are weights of the even part `gl(n) = A(n-1) T1`, converted
   from and to `(λ_1, .., λ_n)`.
 - **Characters.** For `λ ≥ 0`: `2^⌈l/2⌉ P_λ`, with `P_λ` the Schur P-function
-  and `l` the number of non-zero parts (Sergeev). Typical modules
-  (`λ_i + λ_j ≠ 0`) have the same formula (Penkov). For other weights it
-  gives an Euler characteristic `E(λ)`. J. Brundan,
-  [math/0207024](https://arxiv.org/abs/math/0207024), Main Theorem, gives the
-  composition factors of all `E(μ)`; inverting that triangular system gives
+  and `l` the number of non-zero parts [Se]. Typical modules
+  (`λ_i + λ_j ≠ 0`) have the same formula [P]. For other weights it
+  gives an Euler characteristic `E(λ)` [PS1]. The Main Theorem of [Br] gives
+  the composition factors of all `E(μ)`; inverting that triangular system gives
   the character as an alternating sum of `E(ν)`, over `ν` that differ from
   `λ` in the pairs `(a,-a)`.
-- **A misprint** in Example 3.39 of that paper: `E(2,-2)` has the factor
-  `L(1,-1)` besides `L(2,-2)`, as the Main Theorem says. The module
-  `L(2,-2)`, constructed explicitly, has dimension 10, not 16.
 - **Computation.** Schur functions, adding one variable at a time: vertical
   strips, then straightening. All intermediate terms are dominant.
 - **No matrices.** The highest weight space is an irreducible Clifford module,
   which in general is not defined over the rationals: for `λ = (2,1)` it
   needs `√-2`.
-
-- **Tensor products** of polynomial modules are direct sums; modules are
+- **Superdimensions** of non-trivial modules are 0 [Ch].
+- **Tensor products** of polynomial modules are direct sums [Se]; modules are
   taken up to exchange of even and odd.
 
 **Tests.** `P_λ(1^n)` is compared with a count of shifted tableaux, and
@@ -135,5 +128,85 @@ dimensions with those of irreducible quotients of modules generated inside
 `V^⊗a ⊗ V*^⊗b` by explicit matrices modulo a prime: 32 weights, 14 of them
 atypical with both signs, up to `[2,1,-1,-2]` of dimension 700. The two
 largest take two minutes and are ignored by default:
-`cargo test --release -p elie explicit -- --ignored`. Tensor powers of `V` are compared with
-Schur's hook formula for shifted tableaux.
+`cargo test --release -p elie explicit -- --ignored`. Tensor powers of `V` are compared
+with Schur's hook formula for shifted tableaux.
+
+## 8. Misprints in the sources
+
+Both were found by comparing the printed text with modules constructed from
+explicit matrices. They concern the arXiv versions named here; the published
+versions, and any errata, were not consulted.
+
+1. **[FSS], §33.1, hep-th/9607161v1: dimension of the typical modules of
+   `F(4)`.** The constant is printed as 32/45. It should be **16/135**, 6 times
+   smaller:
+
+   ```
+   dim V(Λ) = 16/135 (a2+1)(a3+1)(a4+1)(a2+a3+2)(a3+a4+2)(a2+2a3+3)
+              (a2+a3+a4+3)(a2+2a3+2a4+5)(a2+2a3+a4+4)(2a1-3a2-4a3-2a4-9)
+   ```
+
+   | Module (weight of `A1B3`) | Printed formula | Corrected | Constructed |
+   |---|---|---|---|
+   | `[5,0,0,0]` | 3072 | 512 | 512 |
+   | `[4,0,0,1]` | 12288 | 2048 | 2048 |
+
+   The corrected constant also agrees with the general formula of §39 of the
+   Dictionary for all typical weights tried. Tests: `atypicality_conditions`,
+   `f4_typical_module`, `f4_typical_module_with_spin` in `tests.rs`.
+
+2. **[Br], Example 3.39, math/0207024v2: an Euler characteristic of `q(2)`.**
+   Printed: `E(2,-2) = L(2,-2)`. It should be
+
+   ```
+   E(2,-2) = L(2,-2) + L(1,-1)
+   ```
+
+   This is what the Main Theorem of the paper gives, and it corresponds to the
+   line `U(1,-1) = F(1,-1) + F(2,-2)` of the same example. `E(2,-2)` has
+   dimension 16 and `L(1,-1)` has 6, so `L(2,-2)` has dimension 10; the
+   constructed module has 10. The theorem itself is not affected. Test:
+   `characters_match_explicit_modules` in `queer_tests.rs`.
+
+## 9. References
+
+Basic superalgebras:
+
+- **[FSS]** L. Frappat, A. Sciarrino, P. Sorba, *Dictionary on Lie
+  Superalgebras*, 1996,
+  [hep-th/9607161](https://arxiv.org/abs/hep-th/9607161). Conventions, root
+  systems, Cartan matrices, diagrams, and most formulas used in the tests.
+- **[K1]** V. G. Kac, *Lie superalgebras*, Adv. Math. 26 (1977), 8-96.
+  Classification.
+- **[K2]** V. G. Kac, *Characters of typical representations of classical Lie
+  superalgebras*, Comm. Algebra 5 (1977), 889-897. Typical characters.
+- **[K3]** V. G. Kac, *Representations of classical Lie superalgebras*, Lecture
+  Notes in Math. 676 (1978), 597-626. Typicality.
+- **[VHKT]** J. Van der Jeugt, J. W. B. Hughes, R. C. King, J. Thierry-Mieg,
+  *Character formulas for irreducible modules of the Lie superalgebras
+  sl(m|n)*, J. Math. Phys. 31 (1990), 2278-2304. See also their work on singly
+  atypical modules, whose character omits the atypical root.
+
+The queer superalgebra:
+
+- **[Se]** A. N. Sergeev, *Tensor algebra of the identity representation as a
+  module over the Lie superalgebras GL(n,m) and Q(n)*, Math. USSR Sbornik 51
+  (1985), 419-427. Polynomial modules.
+- **[P]** I. Penkov, *Characters of typical irreducible finite dimensional
+  q(n)-supermodules*, Funct. Anal. Appl. 20 (1986), 30-37.
+- **[PS1]** I. Penkov, V. Serganova, *Cohomology of G/P for classical complex
+  Lie supergroups G and characters of some atypical G-supermodules*, Ann.
+  Inst. Fourier 39 (1989), 845-873. Euler characteristics.
+- **[PS2]** I. Penkov, V. Serganova, *Characters of finite dimensional
+  irreducible q(n)-supermodules*, Lett. Math. Phys. 40 (1997), 147-158. The
+  first algorithm for all characters; not used here.
+- **[Br]** J. Brundan, *Kazhdan-Lusztig polynomials and character formulae for
+  the Lie superalgebra q(n)*, Adv. Math. 182 (2004), 28-77,
+  [math/0207024](https://arxiv.org/abs/math/0207024). The method used here.
+- **[SZ]** Y. Su, R. B. Zhang, *Character and dimension formulae for queer Lie
+  superalgebra*, [1305.2906](https://arxiv.org/abs/1305.2906). Closed
+  formulas; not used here.
+- **[Ch]** S.-J. Cheng, *Supercharacters of queer Lie superalgebras*,
+  [1612.01706](https://arxiv.org/abs/1612.01706).
+- **[M]** I. G. Macdonald, *Symmetric Functions and Hall Polynomials*, 2nd
+  ed., Oxford University Press, 1995, chapter III. Schur P-functions.

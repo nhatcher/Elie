@@ -77,7 +77,8 @@ The original C sources are kept in the git history at the tag
 - [`LANGUAGE.md`](LANGUAGE.md): how to use LiE from Rhai (for LiE users)
 - [`PORTING.md`](PORTING.md): design, mapping of LiE built-ins,
   differences from the C LiE
-- [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md): design of the superalgebra part
+- [`SUPERALGEBRAS.md`](SUPERALGEBRAS.md): design of the superalgebra part,
+  references, and misprints found in them
 
 ## Run LiE Notebooks locally
 

@@ -11,7 +11,8 @@
 //!
 //! Conventions for the invariant form and the Kac–Dynkin labels are those of
 //! Frappat, Sciarrino and Sorba, *Dictionary on Lie Superalgebras*
-//! (hep-th/9607161).
+//! (hep-th/9607161). Other references, and a misprint in its dimension formula
+//! for `F(4)`, are in `SUPERALGEBRAS.md`, sections 8 and 9.
 
 mod characters;
 mod diagram;
