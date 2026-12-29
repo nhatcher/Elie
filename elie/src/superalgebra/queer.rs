@@ -19,7 +19,7 @@ use crate::integer::Integer;
 use crate::poly::{Poly, PolyAccumulator};
 use crate::rep;
 use crate::Entry;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 /// Largest `n`. The work grows like `2^n` times the number of terms.
@@ -157,6 +157,51 @@ impl QueerAlgebra {
     pub fn sdim(&self, v: &[Entry]) -> Result<Integer> {
         let l = self.highest_weight(v)?;
         Ok(if l.iter().all(|&x| x == 0) { Integer::ONE } else { Integer::ZERO })
+    }
+
+    /// Composition factors of a module given by its restriction to the even
+    /// part. Fails if it is not one, or if the character of a factor is not
+    /// known (see [`QueerAlgebra::branch`]).
+    pub fn composition_factors(&self, p: &Poly) -> Result<Poly> {
+        let not_a_module = || LieError::InvalidArgument(format!("This is not the restriction of a representation of {self}."));
+        // In lexicographic order of the λ, the largest is a highest weight.
+        let mut todo = BTreeMap::new();
+        for (e, c) in p.terms() {
+            todo.insert(self.to_partition(e)?, c.clone());
+        }
+        let mut out = Vec::new();
+        while let Some((top, c)) = todo.pop_last() {
+            let v = self.from_partition(&top)?;
+            let d = clifford_dim(&top);
+            if c.is_negative() || !c.rem_trunc(&d)?.is_zero() || !self.is_finite_dimensional(&v)? {
+                return Err(not_a_module());
+            }
+            let c = c.div_trunc(&d)?;
+            for (e, m) in self.branch(&v)?.terms() {
+                let e = self.to_partition(e)?;
+                if e != top {
+                    let x = todo.remove(&e).unwrap_or(Integer::ZERO) - &c * m;
+                    if !x.is_zero() {
+                        todo.insert(e, x);
+                    }
+                }
+            }
+            out.push((v, c));
+        }
+        Poly::from_terms(self.n, out)
+    }
+
+    /// Restriction to the even part of a sum of irreducible modules.
+    pub fn branch_poly(&self, p: &Poly) -> Result<Poly> {
+        p.terms().try_fold(Poly::zero(self.n), |t, (v, c)| t.add_scaled(&self.branch(v)?, c))
+    }
+
+    /// Composition factors of the tensor product of two modules given by
+    /// theirs, up to exchange of even and odd. For polynomial modules, and
+    /// for duals of polynomial ones, the product is their direct sum
+    /// (Sergeev); in general it need not be.
+    pub fn tensor(&self, p: &Poly, q: &Poly) -> Result<Poly> {
+        self.composition_factors(&rep::tensor(&self.even, &self.branch_poly(p)?, &self.branch_poly(q)?)?)
     }
 
     /// The highest weight `(1, 0, .., 0, -1)`.

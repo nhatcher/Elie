@@ -126,6 +126,82 @@ fn duals() {
     assert_eq!(dim(4, &[4, 3, 0, -2]), dim(4, &[2, 0, -3, -4]));
 }
 
+fn tensor(n: usize, a: &[Entry], b: &[Entry]) -> Vec<(Vec<Entry>, i64)> {
+    let s = q(n);
+    let x = |l: &[Entry]| Poly::x(&s.from_partition(l).unwrap());
+    let t = s.tensor(&x(a), &x(b)).unwrap();
+    let total = t.terms().fold(Integer::ZERO, |d, (v, c)| d + s.dim(v).unwrap() * c);
+    assert_eq!(total, dim(n, a) * dim(n, b), "q({n}) {a:?} {b:?}");
+    let mut out: Vec<_> = t.terms().map(|(v, c)| (s.to_partition(v).unwrap(), c.to_i64().unwrap())).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn small_tensor_products() {
+    // P_1 P_1 = P_2, P_1 P_2 = P_3 + P_21, P_1 P_21 = P_31.
+    assert_eq!(tensor(3, &[1], &[1]), [(vec![2, 0, 0], 2)]);
+    assert_eq!(tensor(3, &[1], &[2]), [(vec![2, 1, 0], 2), (vec![3, 0, 0], 2)]);
+    assert_eq!(tensor(3, &[1], &[2, 1]), [(vec![3, 1, 0], 2)]);
+    // V ⊗ V*: the adjoint module and the trivial one twice, all doubled.
+    assert_eq!(tensor(3, &[1], &[0, 0, -1]), [(vec![0, 0, 0], 4), (vec![1, 0, -1], 2)]);
+    assert_eq!(tensor(1, &[2], &[-2]), [(vec![0], 4)]);
+    assert_eq!(tensor(2, &[3, 1], &[]), [(vec![3, 1], 1)]);
+}
+
+/// `V^{⊗k}` contains `V(λ)` `2^{k-⌈l/2⌉} g^λ` times, `g^λ` being the number of
+/// standard shifted tableaux (Sergeev; hook formula of Schur).
+#[test]
+fn tensor_powers_of_the_defining_module() {
+    let s = q(5);
+    let v = Poly::x(&s.from_partition(&[1]).unwrap());
+    let mut t = v.clone();
+    for k in 2..=9i64 {
+        t = s.tensor(&t, &v).unwrap();
+        let shapes: Vec<_> = strict(5, k).into_iter().filter(|l| l.iter().sum::<Entry>() == k).collect();
+        assert_eq!(t.len(), shapes.len());
+        for l in shapes {
+            let parts: Vec<Entry> = l.iter().copied().filter(|&x| x > 0).collect();
+            let (mut num, mut den) = (Integer::factorial(k as u64), Integer::ONE);
+            for (i, &x) in parts.iter().enumerate() {
+                den *= Integer::factorial(x as u64);
+                for &y in &parts[i + 1..] {
+                    num *= Integer::from(x - y);
+                    den *= Integer::from(x + y);
+                }
+            }
+            let expected = num.div_trunc(&den).unwrap() * Integer::from(1i64 << k);
+            let found = t.coef_of(&s.from_partition(&l).unwrap()).unwrap() * clifford_dim(&l);
+            assert_eq!(found, expected, "{l:?}");
+        }
+    }
+}
+
+#[test]
+fn tensor_dimensions() {
+    for (n, max) in [(2, 4), (3, 4), (4, 3)] {
+        let all = strict(n, max);
+        for a in &all {
+            for b in &all {
+                let t = tensor(n, a, b);
+                assert_eq!(t, tensor(n, b, a));
+                let mut d: Vec<_> = tensor(n, &dual(a), &dual(b)).into_iter().map(|(l, c)| (dual(&l), c)).collect();
+                d.sort();
+                assert_eq!(t, d);
+            }
+        }
+    }
+}
+
+#[test]
+fn unknown_factors_are_refused() {
+    let s = q(3);
+    let x = |l: &[Entry]| Poly::x(&s.from_partition(l).unwrap());
+    assert!(s.tensor(&x(&[2]), &x(&[0, 0, -2])).unwrap_err().to_string().contains("not implemented"));
+    assert!(s.composition_factors(&x(&[1])).is_err(), "not divisible by the Clifford dimension");
+    assert!(s.composition_factors(&x(&[1, 1])).is_err());
+}
+
 // ---- comparison with explicit matrices ----
 
 const P: u64 = (1 << 31) - 1;
