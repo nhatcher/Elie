@@ -668,6 +668,11 @@ mod tests {
         assert!(!ev(&mut l, "checks(V)").contains("FAIL") && ev(&mut l, "checks(V)").contains("Casimir"));
         assert!(ev(&mut l, "show_matrices(V)").starts_with("e1 =\n[["));
         assert!(ev(&mut l, "rep_matrices(v, s) == V").contains("true"));
+        // Even vectors and the sign on odd ones: e_2 acts on V⊗V.
+        assert_eq!(ev(&mut l, "let C = clebsch_gordan(V, V, [2,2]); let U = rep_matrices([2,2], s); `${n_rows(C)} ${n_cols(C)}`"), "9 5");
+        assert_eq!(ev(&mut l, "let one = id(3); let sg = [[1,0,0],[0,1,0],[0,0,-1]]; (kron(V.e(2), one) + kron(sg, V.e(2))) * C == C * U.e(2)"), "true");
+        assert_eq!(ev(&mut l, "highest_weight_vectors(V, V, [0,2])"), "[[0,-1,0,1,0,0,0,0,0]\n]");
+        assert!(ev(&mut l, "clebsch_gordan(V, V, [1,1])").contains("not a subrepresentation"));
         assert!(ev(&mut l, "V.e(3)").contains("out of range"));
         assert!(ev(&mut l, "dim([1,0,0,0], superalgebra(\"F(4)\"))").contains("not the highest weight"));
         assert!(ev(&mut l, "superalgebra(\"sl(2,1)\")").contains("Unknown superalgebra"));

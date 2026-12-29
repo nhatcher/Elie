@@ -515,7 +515,7 @@ fn representation_matrices(r: &mut Registry) {
 /// Clebsch–Gordan functions.
 pub const MAX_DENSE_ENTRIES: usize = 4_000_000;
 
-fn check_entries(rows: usize, cols: usize, what: &str) -> Result<()> {
+pub(crate) fn check_entries(rows: usize, cols: usize, what: &str) -> Result<()> {
     if rows.saturating_mul(cols) > MAX_DENSE_ENTRIES {
         return Err(LieError::InvalidArgument(format!("{what} would be a {rows}x{cols} matrix; the limit is {MAX_DENSE_ENTRIES} entries.")));
     }

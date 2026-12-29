@@ -84,6 +84,11 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
    `osp(2k+1|2n) ⊂ osp(2k+2|2n)` are not regular and have their own maps.
    Weights of `sl(n|n)` do not determine its grading, so there the `β_i` are
    needed, not only a restriction matrix.
+11. **Clebsch-Gordan**: find all vectors `u` of weight `ν` in `V ⊗ W` killed by
+   the `e_i`. In a sum that is not direct such a vector may generate more than
+   `L(ν)`. Every basis vector of `L(ν)` is written with `f_i`, which gives a map
+   `Φ_u` linear in `u`; the `u` for which `Φ_u` commutes with all generators
+   form a subspace, and give a basis of `Hom(L(ν), V ⊗ W)`.
 
 ## 4. Code
 
@@ -95,6 +100,7 @@ separate type, `SuperAlgebra`, which *contains* a `Group`: its even part.
 | `module.rs`, `verify.rs` | construction of modules; root vectors and checks |
 | `characters.rs`, `tensor.rs` | restriction to `G0`, dimensions; composition factors |
 | `powers.rs` | symmetric and exterior powers, Schur functors |
+| `clebsch.rs` | embeddings of `L(ν)` in `V ⊗ W` |
 | `restriction.rs` | embeddings of superalgebras, restriction |
 | `kac.rs`, `osp.rs` | characters of `sl(m\|n)`; atypical ones of `osp(M\|2n)` |
 | `defect_one.rs` | atypical characters of `D(2,1;α)`, `F(4)`, `G(3)` |
@@ -132,6 +138,9 @@ to 25 s. Characters do not need it: the same
   counted from constructed modules of 13 algebras and from characters of
   `q(n)`; with `V⊗V` and `V⊗V⊗V`; and, for the defining module of `sl(m|n)`,
   with the theorem that Schur functors give irreducible modules or 0.
+- **Clebsch-Gordan:** all matrices are checked to commute with the generators,
+  built with Kronecker products, for 15 tensor products; the images are
+  independent, and fill `V ⊗ W` when it is a direct sum.
 - **Restriction:** the restricted labels are the eigenvalues of
   `[e_β, f_β]` in constructed modules; from `sl(m|n)` to `sl(m-1|n)` and
   `sl(m|n-1)`, partitions lose a horizontal or a vertical strip; dimensions
@@ -179,7 +188,6 @@ limit.
 
 - Indecomposable structure: tensor products give composition factors only;
   no projective covers, extensions, or Kac modules as objects.
-- Clebsch-Gordan coefficients.
 - Restriction to a direct sum of two superalgebras (one summand and a
   commuting torus are covered).
 - Infinite-dimensional modules (Verma modules, unitary modules).

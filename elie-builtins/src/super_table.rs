@@ -1,9 +1,9 @@
 //! Built-ins for Lie superalgebras (not in LiE).
 
 use crate::registry::{Builtin, Registry, Session};
-use crate::table::{add, boolean, entries, generator, int, MAX_DENSE_DIM};
+use crate::table::{add, boolean, check_entries, entries, generator, int, MAX_DENSE_DIM};
 use crate::value::{Type, Value};
-use elie::superalgebra::{Embedding, Family, SuperModule};
+use elie::superalgebra::{clebsch, Embedding, Family, SuperModule};
 use elie::{Entry, Integer, LieError, Matrix, Poly, QueerAlgebra, Rational, Result, SparseMatrix, SuperAlgebra};
 
 use Type::{Grp as G, Int as I, Mat as M, Pol as P, Queer as Q, SRep as R, Sup as S, Tex as T, Vec as V};
@@ -80,6 +80,22 @@ fn embeddings(t: &SuperAlgebra, s: &SuperAlgebra) -> Result<String> {
         return Ok(format!("{t} is not a regular subalgebra of {s}."));
     }
     Ok(found.iter().map(line).collect::<Vec<_>>().join("\n"))
+}
+
+/// The `k`-th embedding of `L(nu)` in `V ⊗ W`.
+fn cg_copy(v: &SuperModule, w: &SuperModule, nu: &[Entry], copy: Option<Entry>) -> Result<Matrix> {
+    let t = SuperModule::new(v.algebra(), nu, MAX_SUPER_REP_DIM)?;
+    check_entries(v.dim() * w.dim(), t.dim(), "The embedding")?;
+    let name = elie::matrix::vec_to_string(nu);
+    let mut maps = clebsch::clebsch_gordan(v, w, &t)?;
+    let m = maps.len();
+    let k = match (copy, m) {
+        (_, 0) => return invalid(format!("L{name} is not a subrepresentation of the tensor product. It may still be a composition factor; see tensor.")),
+        (None, 1) => 0,
+        (None, _) => return invalid(format!("L{name} can be embedded in {m} independent ways; choose one with clebsch_gordan(V, W, nu, k), k = 1..{m}.")),
+        (Some(k), _) => generator(k, m).map_err(|_| LieError::InvalidArgument(format!("Copy {k} out of range 1..{m}.")))?,
+    };
+    Ok(maps.swap_remove(k).to_dense())
 }
 
 /// `Σ c·f(λ)` over the terms of a polynomial.
@@ -239,6 +255,20 @@ fn basic(r: &mut Registry) {
         }
         out.join("\n")
     });
+    // Clebsch–Gordan.
+    add!(r, "highest_weight_vectors", [R, R, V] -> M, false, "Vectors of weight nu in V⊗W killed by all e_i, for a superalgebra, one per row (basis v_a⊗w_b at a*dim(W)+b). They need not generate irreducible representations.", |_s, a| {
+        let (v, w) = (a[0].as_srep(), a[1].as_srep());
+        let found = clebsch::highest_weight_vectors(v, w, a[2].as_vec())?;
+        let n = v.dim() * w.dim();
+        check_entries(found.len(), n, "The result")?;
+        let mut m = Matrix::zero(found.len(), n);
+        for (i, u) in found.iter().enumerate() {
+            u.iter().for_each(|&(j, x)| m.set(i, j, x));
+        }
+        m
+    });
+    add!(r, "clebsch_gordan", [R, R, V] -> M, false, "Embedding of the irreducible representation L(nu) of a superalgebra into V⊗W: column k is the image of basis vector k of rep_matrices(nu, s).", |_s, a| cg_copy(a[0].as_srep(), a[1].as_srep(), a[2].as_vec(), None)?);
+    add!(r, "clebsch_gordan", [R, R, V, I] -> M, false, "The k-th of several independent embeddings.", |_s, a| cg_copy(a[0].as_srep(), a[1].as_srep(), a[2].as_vec(), Some(a[3].as_entry()?))?);
     add!(r, "==", [R, R] -> I, false, "Equality (same superalgebra and highest weight).", |_s, a| boolean(a[0] == a[1]));
     add!(r, "!=", [R, R] -> I, false, "Inequality.", |_s, a| boolean(a[0] != a[1]));
 }

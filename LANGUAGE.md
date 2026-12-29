@@ -186,6 +186,12 @@ let V = rep_matrices(v, s);              // integer matrices
   *composition factors*. `splits(p, s)` is 1 when at most one of them is
   atypical, and the product is then certainly their direct sum; 0 means that
   this is not known. For `osp(1|2n)` it is always 1.
+- **Clebsch–Gordan.** `clebsch_gordan(V, W, nu)` and
+  `highest_weight_vectors(V, W, nu)` work as for groups, with
+  `x(v⊗w) = xv⊗w ± v⊗xw`, minus when `x` and `v` are odd (`parities(V)`).
+  When `V⊗W` is not a direct sum, a composition factor may not be a
+  subrepresentation, and then there is no embedding; a highest weight vector
+  may exist nevertheless.
 - **Restriction.** `branch(v, t, s)` gives the composition factors for the
   standard embedding: `sl(p|q)` in `sl(m|n)`, `osp(p|2q)` in `osp(m|2n)`,
   `osp(m|2n)` in `sl(m|2n)`, `sl(m|n)` in `osp(2m|2n)`. For the exceptional

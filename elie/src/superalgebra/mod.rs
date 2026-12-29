@@ -15,6 +15,7 @@
 //! for `F(4)`, are in `SUPERALGEBRAS.md`, sections 8 and 9.
 
 mod characters;
+pub mod clebsch;
 mod defect_one;
 mod diagram;
 mod kac;

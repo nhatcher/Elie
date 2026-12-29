@@ -612,6 +612,20 @@ print(`certainly a direct sum? ${splits(t, s) == 1}`);
 t",
     },
     Example {
+        title: "Clebsch–Gordan for a superalgebra",
+        category: "Superalgebras",
+        description: "L(2,2) inside V ⊗ V for sl(2|1), and the sign of odd generators.",
+        code: "let s = sl(2, 1);
+let V = rep_matrices([1,1], s);          // the defining representation, 2|1
+print(tensor([1,1], [1,1], s));
+let C = clebsch_gordan(V, V, [2,2]);     // 9 x 5
+let U = rep_matrices([2,2], s);
+// The odd generator e2 acts by e2 x 1 + (sign) x e2
+let sign = [[1,0,0],[0,1,0],[0,0,-1]];  // from parities(V)
+print((kron(V.e(2), id(3)) + kron(sign, V.e(2))) * C == C * U.e(2));
+C",
+    },
+    Example {
         title: "Restriction to a subalgebra",
         category: "Superalgebras",
         description: "Branching between superalgebras, standard and exceptional.",
