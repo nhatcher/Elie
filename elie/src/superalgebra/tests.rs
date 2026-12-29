@@ -558,3 +558,88 @@ fn not_a_restriction() {
     let s = alg("osp(3|2)");
     assert!(s.composition_factors(&Poly::x(&[1, 1, 0])).is_err());
 }
+
+fn assert_verified(s: &SuperAlgebra, v: &[Entry]) {
+    let m = SuperModule::new(s, v, 3000).unwrap();
+    for c in m.verify().unwrap() {
+        assert!(c.passed, "{s} {v:?}: {}", c.name);
+    }
+}
+
+#[test]
+fn relations_in_adjoint_modules() {
+    for name in ALL {
+        let s = alg(name);
+        assert_verified(&s, &s.adjoint());
+        assert_verified(&s, &vec![0; s.rank()]);
+    }
+}
+
+#[test]
+fn relations_in_small_modules() {
+    for (name, max) in [("sl(2|1)", 3), ("osp(1|2)", 5), ("osp(1|4)", 2), ("osp(2|2)", 3), ("osp(3|2)", 3), ("osp(2|4)", 1), ("sl(2|2)", 1), ("D(2,1;2/3)", 2), ("D(2,1;-3)", 2), ("osp(3|4)", 1)] {
+        let s = alg(name);
+        for v in weight_box(s.rank(), max).iter().filter(|v| s.is_finite_dimensional(v).unwrap()) {
+            assert_verified(&s, v);
+        }
+    }
+    // Labels that need the odd generator to be rescaled.
+    let s = SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 3).unwrap();
+    let v = s.from_kac_labels(&[q(2, 1), q(1, 3)]).unwrap();
+    assert_eq!(SuperModule::new(&s, &v, 100).unwrap().odd_scale(), 3);
+    assert_verified(&s, &v);
+}
+
+#[test]
+fn relations_in_larger_modules() {
+    for (name, v) in [("F(4)", vec![4, 0, 0, 0]), ("G(3)", vec![4, 0, 0]), ("G(3)", vec![4, 1, 0]), ("sl(3|2)", vec![1, 1, 1, 2]), ("osp(5|4)", vec![0, 0, 1, 1])] {
+        assert_verified(&alg(name), &v);
+    }
+}
+
+#[test]
+fn a_wrong_module_is_detected() {
+    let s = alg("osp(3|2)");
+    let mut m = SuperModule::new(&s, &s.adjoint(), 100).unwrap();
+    let (i, j, _) = m.e[1].triples().next().unwrap();
+    m.e[1].add_at(i, j, 1).unwrap();
+    assert!(m.verify().unwrap().iter().any(|c| !c.passed));
+}
+
+#[test]
+fn root_vectors() {
+    let s = alg("osp(1|2)");
+    let m = SuperModule::new(&s, &[1], 10).unwrap();
+    // [e, e] = 2e² is a root vector for the even root 2δ.
+    let e = m.e(0).unwrap();
+    assert_eq!(m.root_vector(&[2]).unwrap(), e.mul(e).unwrap().scale(2).unwrap());
+    assert!(m.root_vector(&[3]).is_err() && m.root_vector(&[0]).is_err() && m.root_vector(&[1, 0]).is_err());
+    let s = alg("sl(2|1)");
+    let m = SuperModule::new(&s, &[1, 1], 10).unwrap();
+    assert_eq!(m.root_vector(&[-1, -1]).unwrap().nnz(), 1);
+}
+
+#[test]
+fn casimir_eigenvalues() {
+    // Zero on the trivial and the adjoint module when the Killing form
+    // vanishes: osp(2n+2|2n), D(2,1;α) (Dictionary, §23).
+    for name in ["osp(4|2)", "osp(6|4)", "D(2,1;2/3)"] {
+        let s = alg(name);
+        assert!(s.casimir(&s.adjoint()).unwrap().is_zero(), "{name}");
+    }
+    for name in ["F(4)", "G(3)", "sl(3|2)", "osp(3|2)", "osp(1|4)"] {
+        let s = alg(name);
+        assert!(!s.casimir(&s.adjoint()).unwrap().is_zero(), "{name}");
+    }
+    // Atypical modules of sl(1|2) and trivial modules: 0.
+    let s = alg("sl(2|1)");
+    for j in 0..5 {
+        assert!(s.casimir(&s.from_kac_labels(&rationals(&[j, 0])).unwrap()).unwrap().is_zero());
+    }
+    // osp(1|2): proportional to j(j+1/2).
+    let s = alg("osp(1|2)");
+    for j2 in 0..6 {
+        assert_eq!(s.casimir(&[j2]).unwrap(), q(j2 * (j2 + 1), 1));
+    }
+    assert!(alg("sl(2|2)").casimir(&[0; 3]).is_err());
+}
