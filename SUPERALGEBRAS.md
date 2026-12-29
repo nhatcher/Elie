@@ -93,10 +93,45 @@ The Dictionary's formula for `F(4)` has a misprint; see section 8.
 They rest on the construction and its checks. No other program was available
 to compare with.
 
-## 6. Not covered
+## 6. Not covered, and limits
 
-The strange algebras `P(n)`, Cartan-type algebras, real forms,
-indecomposable modules, and irrational labels or `α`.
+**Algebras**
+
+| Missing | Why |
+|---|---|
+| `P(n)` (strange) | No invariant even form; the roots are not symmetric. Its character theory is recent |
+| `Q(n)` as a simple algebra | Only `q(n)` (section 7), which contains the identity and has the odd trace |
+| `psl(n\|n)` as its own type | Use `sl(n\|n)`: its modules of charge 0 |
+| Cartan type: `W(n)`, `S(n)`, `S~(n)`, `H(n)` | The gradings are not symmetric; no Cartan matrix |
+| Direct sums of superalgebras | No product type as there is for groups |
+| Affine superalgebras, real forms | Out of scope |
+
+**Sizes**
+
+| What | Limit |
+|---|---|
+| `sl(m\|n)`, `osp(M\|2n)` | `m+n ≤ 40`; for `osp`, `M+n ≤ 40` |
+| `q(n)` | `n ≤ 12` |
+| Characters from a product over the odd roots | 2 000 000 terms in the product, reached well before `m+n = 40` |
+| Atypical characters found by constructing the module | dimension 20 000 |
+| `rep_matrices` | dimension 10 000; dense matrices up to 2 000, `entries` beyond |
+| Mixed-sign atypical weights of `q(n)` | a sum over 20 000 weights |
+| `simple_systems` | 5 000 systems |
+
+Time usually runs out first (section 4), and a call cannot be given a time
+limit.
+
+**Representations**
+
+- Indecomposable structure: tensor products give composition factors only;
+  no projective covers, extensions, or Kac modules as objects.
+- Clebsch-Gordan coefficients.
+- Restriction to anything but the even part.
+- Symmetric and exterior powers, plethysm.
+- Infinite-dimensional modules (Verma modules, unitary modules).
+- Irrational labels or `α`; non-integral weights of `q(n)`.
+- Matrices for `q(n)`, and the distinction between modules of `q(n)` that
+  differ by exchanging even and odd.
 
 ## 7. The queer superalgebra `q(n)`
 
