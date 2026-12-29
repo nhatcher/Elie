@@ -13,11 +13,15 @@
 //! Frappat, Sciarrino and Sorba, *Dictionary on Lie Superalgebras*
 //! (hep-th/9607161).
 
+mod characters;
 mod diagram;
+mod module;
 mod systems;
 mod weights;
 
+pub use characters::MAX_CONSTRUCTED_DIM;
 pub use diagram::{Bond, Dynkin, NodeKind};
+pub use module::{SuperModule, SuperWeightSpace};
 pub use systems::SimpleSystem;
 
 use crate::error::{check_len, invalid, LieError, Result};

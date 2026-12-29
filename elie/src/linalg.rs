@@ -286,11 +286,15 @@ impl Coordinates {
         Some(Coordinates { pivots, adj, denom })
     }
 
-    /// The integer coordinates of `v` (assumed to lie in the span), or
-    /// `None` if they are not integers.
-    pub fn integer_coords(&self, v: &[Integer]) -> Option<Vec<Integer>> {
-        let m = self.pivots.len();
-        let mut x = vec![Integer::ZERO; m];
+    /// The common denominator `D` of all coordinates of integer vectors in
+    /// the span (up to a factor).
+    pub fn denominator(&self) -> &Integer {
+        &self.denom
+    }
+
+    /// `D` times the coordinates of `v` (assumed to lie in the span).
+    pub fn scaled_coords(&self, v: &[Integer]) -> Vec<Integer> {
+        let mut x = vec![Integer::ZERO; self.pivots.len()];
         for (k, &p) in self.pivots.iter().enumerate() {
             if v[p].is_zero() {
                 continue;
@@ -301,6 +305,13 @@ impl Coordinates {
                 }
             }
         }
+        x
+    }
+
+    /// The integer coordinates of `v` (assumed to lie in the span), or
+    /// `None` if they are not integers.
+    pub fn integer_coords(&self, v: &[Integer]) -> Option<Vec<Integer>> {
+        let x = self.scaled_coords(v);
         if self.denom.is_one() {
             return Some(x);
         }
@@ -368,6 +379,68 @@ pub fn lattice_basis(vectors: &[Vec<Integer>]) -> Vec<Vec<Integer>> {
 fn floor_div(a: &Integer, b: &Integer) -> Integer {
     let q = a.div_trunc(b).unwrap();
     if (&q * b) != *a && (a.is_negative() != b.is_negative()) { q - Integer::ONE } else { q }
+}
+
+/// Replace a lattice basis by one of the same lattice with shorter, less
+/// skew vectors (LLL reduction). Every step adds an integer multiple of one
+/// vector to another or swaps two vectors, exactly; floating point only
+/// decides which steps to take, so it can affect the quality of the result
+/// but not the lattice.
+pub fn reduce_basis(basis: &mut [Vec<Integer>]) {
+    let n = basis.len();
+    let float = |v: &[Integer]| -> Vec<f64> { v.iter().map(|x| x.to_i64().map_or(f64::MAX.sqrt() / 1e10, |y| y as f64)).collect() };
+    let dot = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(a, b)| a * b).sum::<f64>();
+    // Gram-Schmidt vectors of rows 0..=k, computed as k advances.
+    let mut star: Vec<Vec<f64>> = Vec::with_capacity(n);
+    let mut norms: Vec<f64> = Vec::with_capacity(n);
+    let mut k = 0;
+    for _ in 0..200 * (n + 1) * (n + 1) {
+        if k >= n {
+            break;
+        }
+        star.truncate(k);
+        norms.truncate(k);
+        let mut last = 0.0;
+        // Size reduction, repeated while large multiples are subtracted.
+        for _ in 0..20 {
+            let mut changed = false;
+            let mut v = float(&basis[k]);
+            for j in (0..k).rev() {
+                let m = (dot(&v, &star[j]) / norms[j]).round();
+                if m != 0.0 && m.abs() < 9e15 {
+                    let c = Integer::from(m as i64);
+                    let (head, tail) = basis.split_at_mut(k);
+                    for (x, y) in tail[0].iter_mut().zip(&head[j]).filter(|(_, y)| !y.is_zero()) {
+                        *x -= &c * y;
+                    }
+                    v = float(&basis[k]);
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        let mut v = float(&basis[k]);
+        for j in 0..k {
+            let m = dot(&v, &star[j]) / norms[j];
+            if j + 1 == k {
+                last = m;
+            }
+            for (x, y) in v.iter_mut().zip(&star[j]) {
+                *x -= m * y;
+            }
+        }
+        let norm = dot(&v, &v);
+        if k > 0 && norm < (0.75 - last * last) * norms[k - 1] {
+            basis.swap(k, k - 1);
+            k -= 1;
+        } else {
+            star.push(v);
+            norms.push(norm.max(f64::MIN_POSITIVE));
+            k += 1;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -467,5 +540,19 @@ mod tests {
         assert_eq!(lattice_basis(&[v(&[6]), v(&[10])]), vec![v(&[2])]);
         assert_eq!(lattice_basis(&[v(&[0, 0])]), Vec::<Vec<Integer>>::new());
         assert_eq!(lattice_basis(&[v(&[0, -3]), v(&[0, 5])]), vec![v(&[0, 1])]);
+    }
+
+    #[test]
+    fn reduced_bases() {
+        let v = |x: &[i64]| -> Vec<Integer> { x.iter().map(|&y| Integer::from(y)).collect() };
+        let original = vec![v(&[1, 0, 0, 12345]), v(&[0, 1, 0, 6789]), v(&[0, 0, 1, 1011]), v(&[1000, 2000, 3000, 1])];
+        let mut b = original.clone();
+        reduce_basis(&mut b);
+        // The same lattice. It has three short directions; the volume forces
+        // the last vector to be longer.
+        assert_eq!(lattice_basis(&b), lattice_basis(&original));
+        assert!(b[..3].iter().flatten().all(|x| x.abs() < Integer::from(50)), "{b:?}");
+        assert!(b[3].iter().all(|x| x.abs() < Integer::from(3000)), "{b:?}");
+        reduce_basis(&mut []);
     }
 }

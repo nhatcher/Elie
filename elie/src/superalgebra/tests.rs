@@ -319,3 +319,118 @@ fn typical_dimensions_of_small_algebras() {
         assert_eq!(alg("osp(1|2)").typical_dim(&[j2]).unwrap(), Integer::from(2 * j2 + 1));
     }
 }
+
+/// The dimension and superdimension of the module, from its construction,
+/// after checking that both ways to restrict it to the even part agree.
+fn build(s: &SuperAlgebra, v: &[Entry]) -> (usize, Entry) {
+    let m = SuperModule::new(s, v, 3000).unwrap();
+    let r = s.module_restriction(&m).unwrap();
+    let (even, odd) = s.graded_dims(&r).unwrap();
+    assert_eq!((&even + &odd, even - odd), (Integer::from(m.dim()), Integer::from(m.sdim())), "{s} {v:?}");
+    let a = s.atypical_roots(v).unwrap();
+    if a.is_empty() || (a.len() == 1 && s.is_type_one()) {
+        assert_eq!(s.formula_restriction(v, a.first().map(Vec::as_slice)).unwrap(), r, "{s} {v:?}");
+    }
+    if a.is_empty() {
+        assert_eq!(s.typical_dim(v).unwrap(), Integer::from(m.dim()), "{s} {v:?}");
+    }
+    (m.dim(), m.sdim())
+}
+
+#[test]
+fn adjoint_and_defining_modules() {
+    for name in ALL {
+        let s = alg(name);
+        let (d0, d1) = s.dimensions();
+        let (d, sd) = build(&s, &s.adjoint());
+        assert_eq!(d, d0 + d1 - usize::from(s.is_degenerate()), "{name}");
+        assert_eq!(sd.unsigned_abs(), (d0 - usize::from(s.is_degenerate())).abs_diff(d1) as u64, "{name}");
+        let l = match s.family() {
+            Family::Sl { m, n } => Some((m + n, *m as Entry - *n as Entry, usize::from(*m > 1))),
+            Family::Osp { m, n } => Some((m + 2 * n, *m as Entry - 2 * *n as Entry, 1)),
+            _ => None,
+        };
+        // Defining module: highest weight ε_1 (δ_1 for osp of type II).
+        if let Some((d, sd, _)) = l {
+            let r = s.rank();
+            let mut labels = vec![Rational::ZERO; r];
+            labels[0] = Rational::from(if s.is_odd(&crate::entry::unit_vec(r, 0)) && name.starts_with("osp(1") { 2 } else { 1 });
+            let v = s.from_kac_labels(&labels).unwrap();
+            let sign = if s.is_type_one() { 1 } else { -1 };
+            assert_eq!(build(&s, &v), (d, sign * sd), "{name}");
+        }
+        assert_eq!(build(&s, &vec![0; s.rank()]), (1, 1), "{name}");
+    }
+}
+
+#[test]
+fn small_modules() {
+    // Constructed modules against the formulas (inside `build`).
+    for (name, max) in [("sl(2|1)", 3), ("osp(1|2)", 5), ("osp(1|4)", 2), ("osp(2|2)", 4), ("osp(3|2)", 3), ("osp(2|4)", 1), ("sl(2|2)", 1), ("D(2,1;2/3)", 2), ("D(2,1;1)", 2), ("sl(3|1)", 1)] {
+        let s = alg(name);
+        for v in weight_box(s.rank(), max).iter().filter(|v| s.is_finite_dimensional(v).unwrap()) {
+            build(&s, v);
+        }
+    }
+    // Atypical sl(1|2): 4j+1; the supersymmetric square of the module of
+    // sl(3|2): 6 + 6 + 1.
+    let s = alg("sl(2|1)");
+    for j2 in 1..6 {
+        let v = s.from_kac_labels(&rationals(&[j2, 0])).unwrap();
+        assert_eq!(build(&s, &v), (2 * j2 as usize + 1, 1));
+    }
+    let s = alg("sl(3|2)");
+    assert_eq!(build(&s, &s.from_kac_labels(&rationals(&[2, 0, 0, 0])).unwrap()), (13, 1));
+}
+
+#[test]
+fn fractional_charges() {
+    let s = SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 6).unwrap();
+    for k in -9..9 {
+        let v = s.from_kac_labels(&[q(1, 1), q(k, 6)]).unwrap();
+        let (d, _) = build(&s, &v);
+        assert_eq!(d == 8, k != 0 && k != -12, "{k}");
+    }
+    // The even part acts as for unit 1.
+    let (a, b) = (alg("sl(2|1)"), SuperAlgebra::with_charge_unit(Family::Sl { m: 2, n: 1 }, 2).unwrap());
+    let scaled = a.branch(&[1, 4]).unwrap().map_terms(2, |e| Ok(vec![e[0], 2 * e[1]])).unwrap();
+    assert_eq!(b.branch(&[1, 8]).unwrap(), scaled);
+}
+
+#[test]
+fn f4_typical_module() {
+    // Settles the constant of the Dictionary's formula (see
+    // `atypicality_conditions`): the printed one gives 3072 here, and 12288
+    // in the next test.
+    let s = alg("F(4)");
+    assert_eq!(build(&s, &[5, 0, 0, 0]), (512, 0));
+}
+
+#[test]
+fn f4_typical_module_with_spin() {
+    assert_eq!(build(&alg("F(4)"), &[4, 0, 0, 1]), (2048, 0));
+}
+
+#[test]
+fn g3_typical_module() {
+    assert_eq!(build(&alg("G(3)"), &[4, 0, 0]), (192, 0));
+}
+
+#[test]
+fn matrix_entries_stay_small() {
+    // Without lattice reduction the entries of this module overflow.
+    let m = SuperModule::new(&alg("G(3)"), &[4, 1, 0], 3000).unwrap();
+    assert_eq!(m.dim(), 1344);
+    let largest = m.e.iter().chain(&m.f).flat_map(|x| x.triples()).map(|t| t.2.abs()).max().unwrap();
+    assert!(largest < 100_000, "{largest}");
+}
+
+#[test]
+fn restriction_of_the_adjoint() {
+    let s = alg("F(4)");
+    assert_eq!(s.branch_parity(&s.adjoint(), false).unwrap().to_string(), "1X[2,0,0,0] +1X[0,0,1,0]");
+    assert_eq!(s.branch_parity(&s.adjoint(), true).unwrap().to_string(), "1X[1,0,0,1]");
+    let e = s.dim(&[1, 0, 0, 0]).unwrap_err().to_string();
+    assert!(e.contains("not the highest weight"), "{e}");
+    assert!(SuperModule::new(&s, &[4, 0, 0, 0], 100).is_err());
+}
