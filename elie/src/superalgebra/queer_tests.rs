@@ -1,0 +1,294 @@
+use super::*;
+use std::collections::BTreeMap;
+
+fn q(n: usize) -> QueerAlgebra {
+    QueerAlgebra::new(n).unwrap()
+}
+
+fn dim(n: usize, l: &[Entry]) -> Integer {
+    q(n).dim(&q(n).from_partition(l).unwrap()).unwrap()
+}
+
+/// Strict partitions with at most `n` parts, all at most `max`, padded with 0.
+fn strict(n: usize, max: Entry) -> Vec<Vec<Entry>> {
+    (0u32..1 << max)
+        .filter(|s| s.count_ones() as usize <= n)
+        .map(|s| {
+            let mut l: Vec<Entry> = (1..=max).rev().filter(|i| s >> (i - 1) & 1 == 1).collect();
+            l.resize(n, 0);
+            l
+        })
+        .collect()
+}
+
+#[test]
+fn coordinates() {
+    let a = q(3);
+    assert_eq!(a.even_part().to_string(), "A2T1");
+    assert_eq!(a.from_partition(&[2, 1]).unwrap(), [1, 1, 3]);
+    assert_eq!(a.to_partition(&[1, 1, 3]).unwrap(), [2, 1, 0]);
+    assert_eq!(a.to_partition(&[1, 1, 0]).unwrap(), [1, 0, -1]);
+    assert_eq!(a.to_partition(&[0, 0, -3]).unwrap(), [-1, -1, -1]);
+    assert!(a.to_partition(&[1, 1, 1]).is_err());
+    assert!(a.to_partition(&[1, 1]).is_err());
+    assert!(a.from_partition(&[1, 1, 1, 1]).is_err());
+    assert_eq!(q(1).even_part().to_string(), "T1");
+    assert_eq!(q(1).to_partition(&[-4]).unwrap(), [-4]);
+    assert!(QueerAlgebra::new(0).is_err() && QueerAlgebra::new(13).is_err());
+}
+
+#[test]
+fn highest_weights() {
+    let a = q(4);
+    let w = |l: &[Entry]| a.from_partition(l).unwrap();
+    for (l, finite) in [([3, 1, 0, 0], true), ([1, 1, 0, 0], false), ([2, 0, 0, -1], true), ([0, 0, -1, -1], false), ([0, 1, 0, 0], false), ([0, 0, 0, 0], true)] {
+        assert_eq!(a.is_finite_dimensional(&w(&l)).unwrap(), finite, "{l:?}");
+        assert_eq!(a.dim(&w(&l)).is_ok(), finite && l != [2, 0, 0, -1], "{l:?}");
+    }
+    assert!(a.is_typical(&w(&[4, 2, 1, 0])).unwrap());
+    assert!(!a.is_typical(&w(&[4, 2, 0, 0])).unwrap());
+    assert!(!a.is_typical(&w(&[4, 2, -1, -2])).unwrap());
+    assert!(a.is_type_q(&w(&[4, 2, 1, 0])).unwrap());
+    assert!(!a.is_type_q(&w(&[4, 2, 0, 0])).unwrap());
+    assert_eq!(a.highest_weight_space_dim(&w(&[4, 2, 1, 0])).unwrap(), Integer::from(4));
+}
+
+#[test]
+fn small_dimensions() {
+    for n in 1..6usize {
+        assert_eq!(dim(n, &[1]), Integer::from(2 * n), "the defining module");
+        assert_eq!(dim(n, &[]), Integer::ONE);
+        // V ⊗ V = 2 V(2).
+        assert_eq!(dim(n, &[2]), Integer::from(2 * n * n));
+        assert_eq!(q(n).sdim(&q(n).from_partition(&[1]).unwrap()).unwrap(), Integer::ZERO);
+        if n > 1 {
+            let theta = q(n).adjoint_weight();
+            assert_eq!(q(n).dim(&theta).unwrap(), Integer::from(2 * n * n - 2));
+            assert_eq!(q(n).adjoint().len(), 2);
+        }
+    }
+    // q(1): every non-zero weight has a module of dimension 1|1.
+    assert_eq!(dim(1, &[-7]), Integer::from(2));
+}
+
+/// `P_λ(1^n)` by the branching rule for one variable (Macdonald, III.8 and
+/// III.(5.5')): `λ/μ` is a horizontal strip, with a factor 2 for each column
+/// `j ≥ 1` without a box of the strip such that column `j+1` has one.
+fn p_at_one(l: &[Entry], n: usize, seen: &mut HashMap<(Vec<Entry>, usize), Integer>) -> Integer {
+    let l: Vec<Entry> = l.iter().copied().filter(|&x| x > 0).collect();
+    if n == 0 || l.len() > n {
+        return if l.is_empty() { Integer::ONE } else { Integer::ZERO };
+    }
+    if let Some(x) = seen.get(&(l.clone(), n)) {
+        return x.clone();
+    }
+    let mut mus = vec![Vec::new()];
+    for i in 0..l.len() {
+        let below = l.get(i + 1).copied().unwrap_or(0);
+        mus = mus.into_iter().flat_map(|m: Vec<Entry>| (below..=l[i]).map(move |x| [m.clone(), vec![x]].concat())).collect();
+    }
+    let mut total = Integer::ZERO;
+    for m in mus {
+        if m.windows(2).any(|w| w[0] == w[1] && w[0] != 0) {
+            continue;
+        }
+        let boxed = |j: Entry| l.iter().zip(&m).any(|(&a, &b)| b < j && j <= a);
+        let k = (1..l.first().copied().unwrap_or(0)).filter(|&j| !boxed(j) && boxed(j + 1)).count();
+        total += p_at_one(&m, n - 1, seen) * Integer::from(1i64 << k);
+    }
+    seen.insert((l, n), total.clone());
+    total
+}
+
+#[test]
+fn schur_p_functions_by_tableaux() {
+    let mut seen = HashMap::new();
+    let mut count = 0;
+    for (n, max) in [(1, 7), (2, 7), (3, 7), (4, 6), (5, 6), (6, 5)] {
+        for l in strict(n, max) {
+            assert_eq!(dim(n, &l), p_at_one(&l, n, &mut seen) * clifford_dim(&l), "q({n}) {l:?}");
+            count += 1;
+        }
+    }
+    assert!(count > 200);
+}
+
+#[test]
+fn duals() {
+    for n in 1..5 {
+        for l in strict(n, 4) {
+            let (a, b) = (dim(n, &l), dim(n, &dual(&l)));
+            assert_eq!(a, b);
+        }
+    }
+    // The same where Penkov's formula applies to both.
+    assert_eq!(dim(3, &[4, 1, -2]), dim(3, &[2, -1, -4]));
+    assert_eq!(dim(4, &[4, 3, 0, -2]), dim(4, &[2, 0, -3, -4]));
+}
+
+// ---- comparison with explicit matrices ----
+
+const P: u64 = (1 << 31) - 1;
+
+/// A vector of `V^{⊗a} ⊗ V*^{⊗b}`: coefficients mod `P` by basis tensor. A
+/// factor is `2i + parity`.
+type Tensor = BTreeMap<Vec<usize>, u64>;
+
+/// The element `E_ij` of `q(n)`, or its odd partner, on a tensor.
+fn act(a: usize, i: usize, j: usize, odd: bool, v: &Tensor) -> Tensor {
+    let mut out = Tensor::new();
+    for (t, &c) in v {
+        let mut negative = false;
+        for k in 0..t.len() {
+            let parity = t[k] & 1;
+            let (from, to) = if k < a { (j, i) } else { (i, j) };
+            if t[k] >> 1 == from {
+                let mut u = t.clone();
+                u[k] = 2 * to + if odd { 1 - parity } else { parity };
+                // (x f)(v) = -(-1)^{|x||f|} f(x v) on V*.
+                let minus = (odd && negative) ^ (k >= a && !(odd && parity == 1));
+                let x = out.entry(u).or_insert(0);
+                *x = (*x + if minus { P - c } else { c }) % P;
+            }
+            negative ^= parity == 1;
+        }
+    }
+    out.retain(|_, c| *c != 0);
+    out
+}
+
+fn inverse(x: u64) -> u64 {
+    let (mut r, mut b, mut e) = (1, x, P - 2);
+    while e > 0 {
+        if e & 1 == 1 {
+            r = r * b % P;
+        }
+        b = b * b % P;
+        e >>= 1;
+    }
+    r
+}
+
+/// Independent vectors in echelon form, by leading basis tensor.
+#[derive(Default)]
+struct Span(BTreeMap<Vec<usize>, Tensor>);
+
+impl Span {
+    fn insert(&mut self, mut v: Tensor) -> bool {
+        while let Some((t, &c)) = v.first_key_value() {
+            let t = t.clone();
+            let Some(row) = self.0.get(&t) else {
+                let d = inverse(c);
+                v.values_mut().for_each(|x| *x = *x * d % P);
+                self.0.insert(t, v);
+                return true;
+            };
+            for (u, &x) in row {
+                let y = v.entry(u.clone()).or_insert(0);
+                *y = (*y + (P - c) * x) % P;
+            }
+            v.retain(|_, c| *c != 0);
+        }
+        false
+    }
+}
+
+/// Dimensions of the module generated by a highest weight vector of weight
+/// `l` in `V^{⊗a} ⊗ V*^{⊗b}`, and of its highest weight space.
+fn generated(n: usize, l: &[Entry], a: usize, b: usize) -> (usize, usize) {
+    let weight = |t: &[usize]| {
+        let mut w = vec![0; n];
+        t.iter().enumerate().for_each(|(k, x)| w[x >> 1] += if k < a { 1 } else { -1 });
+        w
+    };
+    let k = a + b;
+    let basis: Vec<Vec<usize>> = (0..(2 * n).pow(k as u32))
+        .map(|x| (0..k).map(|i| x / (2 * n).pow(i as u32) % (2 * n)).collect::<Vec<_>>())
+        .filter(|t| weight(t) == l && t.iter().sum::<usize>() % 2 == 0)
+        .collect();
+    // The kernel of the raising operators: eliminate on the images, tagged
+    // by operator, followed by the vector itself.
+    let mut rows = Span::default();
+    let mut found = Tensor::new();
+    for t in &basis {
+        let v = Tensor::from([(t.clone(), 1)]);
+        let mut row = Tensor::new();
+        for i in 0..n.saturating_sub(1) {
+            for odd in [false, true] {
+                row.extend(act(a, i, i + 1, odd, &v).into_iter().map(|(u, c)| ([vec![2 * i + odd as usize], u].concat(), c)));
+            }
+        }
+        row.insert([vec![2 * n], t.clone()].concat(), 1);
+        rows.insert(row);
+    }
+    for (m, row) in rows.0.values().filter(|r| r.first_key_value().unwrap().0[0] == 2 * n).enumerate() {
+        for (u, c) in row {
+            let x = found.entry(u[1..].to_vec()).or_insert(0);
+            *x = (*x + c * (12345 + 678 * m as u64 * m as u64)) % P;
+        }
+    }
+    assert!(!found.is_empty(), "no highest weight vector {l:?}");
+    let mut spans: BTreeMap<Vec<Entry>, Span> = BTreeMap::new();
+    let mut todo = vec![found];
+    let mut top = Span::default();
+    while let Some(v) = todo.pop() {
+        if !v.is_empty() && top.insert(v.clone()) {
+            todo.extend((0..n).map(|i| act(a, i, i, true, &v)));
+        }
+    }
+    let hw = top.0.len();
+    spans.insert(l.to_vec(), top);
+    // Lexicographically larger weights are complete before smaller ones.
+    let mut total = 0;
+    while let Some((w, s)) = spans.pop_last() {
+        total += s.0.len();
+        for v in s.0.values() {
+            for i in 0..n.saturating_sub(1) {
+                let mut u = w.clone();
+                u[i] -= 1;
+                u[i + 1] += 1;
+                for odd in [false, true] {
+                    let x = act(a, i + 1, i, odd, v);
+                    if !x.is_empty() {
+                        spans.entry(u.clone()).or_default().insert(x);
+                    }
+                }
+            }
+        }
+    }
+    (total, hw)
+}
+
+/// The generated module is a sum of copies of the irreducible one, as many
+/// as its highest weight space holds.
+#[test]
+fn characters_match_explicit_modules() {
+    let cases: &[(usize, &[Entry], usize, usize)] = &[
+        (1, &[3], 3, 0),
+        (2, &[1, 0], 1, 0),
+        (2, &[2, 0], 2, 0),
+        (2, &[2, 1], 3, 0),
+        (2, &[3, 0], 3, 0),
+        (2, &[3, 1], 4, 0),
+        (2, &[3, 2], 5, 0),
+        (2, &[2, -1], 2, 1),
+        (2, &[3, -1], 3, 1),
+        (2, &[1, -3], 1, 3),
+        (2, &[0, -2], 0, 2),
+        (3, &[2, 0, 0], 2, 0),
+        (3, &[2, 1, 0], 3, 0),
+        (3, &[3, 0, 0], 3, 0),
+        (3, &[3, 1, 0], 4, 0),
+        (3, &[2, 0, -1], 2, 1),
+        (3, &[0, -1, -2], 0, 3),
+        (4, &[2, 1, 0, 0], 3, 0),
+    ];
+    std::thread::scope(|s| {
+        for &(n, l, a, b) in cases {
+            s.spawn(move || {
+                let (total, hw) = generated(n, l, a, b);
+                assert_eq!(Integer::from(total) * clifford_dim(l), dim(n, l) * Integer::from(hw), "q({n}) {l:?}: {total}, {hw}");
+            });
+        }
+    });
+}

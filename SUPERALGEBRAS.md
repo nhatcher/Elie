@@ -98,5 +98,35 @@ to compare with.
 
 ## 6. Not covered
 
-The strange algebras `P(n)` and `Q(n)`, Cartan-type algebras, real forms,
+The strange algebras `P(n)`, Cartan-type algebras, real forms,
 indecomposable modules, and irrational labels or `α`.
+
+## 7. The queer superalgebra `q(n)`
+
+`q(n)` consists of the matrices `(A B; B A)` of `gl(n|n)`. The strange
+algebra `Q(n-1)` is a subquotient. It has no invariant even form, every root
+is both even and odd, and its Cartan subalgebra has an odd part, so nothing
+of sections 1-3 applies. It is a separate type, `QueerAlgebra` (`queer.rs`).
+
+- **Weights** are weights of the even part `gl(n) = A(n-1) T1`, converted
+  from and to `(λ_1, .., λ_n)`.
+- **Characters.** For `λ ≥ 0`: `2^⌈l/2⌉ P_λ`, with `P_λ` the Schur P-function
+  and `l` the number of non-zero parts (Sergeev). Typical modules
+  (`λ_i + λ_j ≠ 0`) have the same formula (Penkov). Duals and the adjoint
+  module are also covered. Other atypical weights, with components of both
+  signs, are refused: they need the algorithm of Penkov-Serganova or Brundan.
+- **Computation.** Schur functions, adding one variable at a time: vertical
+  strips, then straightening. All intermediate terms are dominant.
+- **No matrices.** The highest weight space is an irreducible Clifford module,
+  which in general is not defined over the rationals: for `λ = (2,1)` it
+  needs `√-2`.
+
+| Phase | Content |
+|---|---|
+| 1 | Weights, characters, dimensions |
+| 2 | Tensor products |
+| 3 | Built-ins, notebook, documentation |
+
+**Tests.** `P_λ(1^n)` is compared with a count of shifted tableaux, and
+dimensions with those of modules generated inside `V^⊗a ⊗ V*^⊗b` by explicit
+matrices modulo a prime.

@@ -59,4 +59,4 @@ pub use ordering::Order;
 pub use poly::{Poly, PolyAccumulator};
 pub use rational::Rational;
 pub use sparse::SparseMatrix;
-pub use superalgebra::SuperAlgebra;
+pub use superalgebra::{QueerAlgebra, SuperAlgebra};
